@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block content %}
+<div id="sec-home" class="stats-grid">
+    <div class="stat-card"><h3>Окуучулардын саны</h3><div class="value">{{ stats.students_count }}</div></div>
+    <div class="stat-card"><h3>Мугалимдердин саны</h3><div class="value">{{ stats.teachers_count }}</div></div>
+    <div class="stat-card"><h3>Тесттердин саны</h3><div class="value">{{ stats.tests_count }}</div></div>
+    <div class="stat-card"><h3>Тапшырылган тесттер</h3><div class="value">{{ stats.completed_count }}</div></div>
+    <div class="stat-card"><h3>Орточо балл</h3><div class="value">{{ stats.avg_score }}%</div></div>
+    <div class="stat-card" style="border-top-color: #10b981;"><h3>Учурда камерада</h3><div class="value" id="live-cam-count">0</div></div>
+</div>
+
+<div id="sec-cameras" class="panel">
+    <div class="panel-title">
+        <span>Камера көзөмөлү — Түз эфир (WebRTC)</span>
+        <span class="badge-ok">Түз байланыш активдүү</span>
+    </div>
+    <div class="camera-grid" id="admin-camera-grid"></div>
+</div>
+
+<div id="sec-alerts" class="panel">
+    <div class="panel-title">Шектүү аракеттер боюнча эскертүүлөр</div>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr><th>Убактысы</th><th>Окуучунун аты-жөнү</th><th>Эскертүүнүн түрү</th><th>Абалы</th></tr>
+            </thead>
+            <tbody id="alerts-table-body">
+                {% for a in alerts %}
+                <tr>
+                    <td>{{ a.timestamp.strftime('%H:%M:%S') }}</td>
+                    <td>{{ a.student.full_name }}</td>
+                    <td><span class="badge-alert">{{ a.alert_type }}</span></td>
+                    <td>{{ "Текшерилди" if a.reviewed else "Жаңы" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-title">Жалпы жетишкендик графиги</div>
+    <canvas id="resultsChart" height="90"></canvas>
+</div>
+
+<div id="sec-students" class="panel">
+    <div class="panel-title">Жаңы окуучу же мугалим кошуу</div>
+    <form action="{{ url_for('admin_add_user') }}" method="POST" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+        <input type="text" name="full_name" placeholder="Аты-жөнү (Толук)" required>
+        <input type="text" name="username" placeholder="Логин" required>
+        <input type="password" name="password" placeholder="Пароль" required>
+        <select name="role">
+            <option value="student">Окуучу</option>
+            <option value="teacher">Мугалим</option>
+        </select>
+        <button type="submit" class="btn btn-primary" style="height: 40px;">Кошуу</button>
+    </form>
+
+    <div class="table-responsive" style="margin-top: 20px;">
+        <table>
+            <thead><tr><th>ID</th><th>Аты-жөнү</th><th>Логин</th><th>Ролу</th><th>Аракет</th></tr></thead>
+            <tbody>
+                {% for u in students + teachers %}
+                <tr>
+                    <td>{{ u.id }}</td>
+                    <td>{{ u.full_name }}</td>
+                    <td>{{ u.username }}</td>
+                    <td>{{ "Окуучу" if u.role == 'student' else "Мугалим" }}</td>
+                    <td>
+                        <form action="{{ url_for('admin_delete_user', user_id=u.id) }}" method="POST" style="display:inline;">
+                            <button class="btn btn-danger btn-sm">Өчүрүү</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="sec-reports" class="panel">
+    <div class="panel-title">
+        <span>Тест жыйынтыктары жана Отчёттор</span>
+        <div>
+            <a href="{{ url_for('export_excel') }}" class="btn btn-success btn-sm">Excel экспорт (.xlsx)</a>
+            <a href="{{ url_for('export_pdf') }}" class="btn btn-primary btn-sm">PDF экспорт (.pdf)</a>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr><th>Окуучу</th><th>Тест</th><th>Туура</th><th>Туура эмес</th><th>Процент</th><th>Убактысы</th></tr>
+            </thead>
+            <tbody>
+                {% for r in results %}
+                <tr>
+                    <td>{{ r.student.full_name }}</td>
+                    <td>{{ r.test.title }}</td>
+                    <td>{{ r.correct_count }}</td>
+                    <td>{{ r.wrong_count }}</td>
+                    <td><strong>{{ r.score_percent }}%</strong></td>
+                    <td>{{ r.submitted_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/admin_cam.js') }}"></script>
+<script>
+    const ctx = document.getElementById('resultsChart');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: [{% for r in results[:10] %}'{{ r.student.full_name }}',{% endfor %}],
+            datasets: [{
+                label: 'Тест жыйынтыгы (%)',
+                data: [{% for r in results[:10] %}{{ r.score_percent }},{% endfor %}],
+                backgroundColor: '#0284c7'
+            }]
+        }
+    });
+</script>
+{% endblock %}

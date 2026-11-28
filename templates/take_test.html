@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface"></script>
+
+<div id="camera-permission-modal" class="panel" style="text-align: center; max-width: 550px; margin: 40px auto;">
+    <h2 style="color: #0f172a; margin-bottom: 12px;">Камера көзөмөлүнө уруксат</h2>
+    <p style="color: #475569; margin-bottom: 20px; font-size: 14px;">
+        <strong>"{{ test.title }}"</strong> тестин баштоо үчүн камераңызды күйгүзүүгө уруксат беришиңиз керек. Видео жазылбайт.
+    </p>
+    <button id="start-cam-btn" class="btn btn-primary">Камерага уруксат берүү жана Тестти баштоо</button>
+</div>
+
+<div id="test-workspace" style="display: none;">
+    <div class="topbar" style="flex-direction: column; align-items: stretch; gap: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <div><strong>{{ test.title }}</strong> <span style="color: #64748b;">| Суроолор: {{ test.questions|length }}</span></div>
+            <div id="timer-badge" style="background: #fef2f2; color: #dc2626; padding: 6px 14px; border-radius: 20px; font-size: 17px; font-weight: 700;">
+                ⏱ Калган убакыт: <span id="timer">{{ test.duration_minutes }}:00</span>
+            </div>
+        </div>
+        <div style="width: 100%; height: 6px; background: #e2e8f0; border-radius: 99px; overflow: hidden;">
+            <div id="timer-bar" style="width: 100%; height: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8); transition: width 1s linear;"></div>
+        </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 3fr 1fr; gap: 20px;">
+        <div class="panel">
+            <div id="question-nav" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;">
+                {% for q in test.questions %}
+                <button type="button" class="btn btn-sm q-nav-btn" id="nav-btn-{{ loop.index0 }}"
+                        onclick="showQuestion({{ loop.index0 }})" style="background: #e2e8f0; color: #0f172a;">
+                    {{ loop.index }}
+                </button>
+                {% endfor %}
+            </div>
+
+            {% for q in test.questions %}
+            <div class="question-slide" id="q-slide-{{ loop.index0 }}" style="display: {% if loop.index0 == 0 %}block{% else %}none{% endif %};">
+                <h3 style="margin-bottom: 16px;">{{ loop.index }}. {{ q.text }}</h3>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    {% for opt, text in [('A', q.option_a), ('B', q.option_b), ('C', q.option_c), ('D', q.option_d)] %}
+                    <label style="padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 10px;">
+                        <input type="radio" name="q_{{ q.id }}" value="{{ opt }}" style="width: auto; margin: 0;"
+                               onchange="saveAnswer({{ q.id }}, '{{ opt }}', {{ loop.parent.index0 }})">
+                        <span><strong>{{ opt }})</strong> {{ text }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+
+            <div style="display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 25px;">
+                <button type="button" class="btn btn-primary" onclick="prevQuestion()">← Мурунку</button>
+                <button type="button" class="btn btn-primary" onclick="nextQuestion()">Кийинки →</button>
+                <button type="button" class="btn btn-success" onclick="finishTest()">Тестти аяктоо</button>
+            </div>
+        </div>
+
+        <div class="panel" style="padding: 12px;">
+            <h4 style="margin-bottom: 8px; font-size: 14px;">Сиздин камераңыз (Түз эфир)</h4>
+            <video id="localVideo" autoplay muted playsinline style="width: 100%; border-radius: 8px; background: #000;"></video>
+            <div id="proctor-status" style="margin-top: 10px; font-size: 12px; color: #15803d;">
+                ● Камера активдүү, бет аныкталды.
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="result-modal" class="panel" style="display: none; text-align: center; max-width: 500px; margin: 40px auto;">
+    <h2 style="color: #10b981; margin-bottom: 10px;">Тест аяктады!</h2>
+    <p id="result-summary" style="font-size: 18px; margin-bottom: 20px;"></p>
+    <a href="{{ url_for('student_dashboard') }}" class="btn btn-primary">Башкы бетке кайтуу</a>
+</div>
+
+<script>
+    const TEST_ID = {{ test.id }};
+    const TEST_TITLE = "{{ test.title }}";
+    const TOTAL_QUESTIONS = {{ test.questions|length }};
+    let timeRemaining = {{ test.duration_minutes }} * 60;
+    const TOTAL_SECONDS = timeRemaining;
+</script>
+<script src="{{ url_for('static', filename='js/proctoring.js') }}"></script>
+{% endblock %}

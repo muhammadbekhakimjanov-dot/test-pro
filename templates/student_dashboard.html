@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="panel">
+    <div class="panel-title">Мага берилген тесттер</div>
+    <div class="stats-grid">
+        {% for t in tests %}
+        <div class="stat-card">
+            <h3>{{ t.title }}</h3>
+            <p style="font-size: 13px; color: #64748b; margin: 8px 0;">
+                Суроолор: {{ t.questions|length }} | Убакыт: {{ t.duration_minutes }} мүнөт
+            </p>
+            <a href="{{ url_for('take_test', test_id=t.id) }}" class="btn btn-primary btn-sm">Тестти баштоо</a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-title">Менин мурдагы жыйынтыктарым</div>
+    <table>
+        <thead><tr><th>Тесттин аталышы</th><th>Туура жооптор</th><th>Балл (%)</th><th>Тапшырылган убакыт</th></tr></thead>
+        <tbody>
+            {% for r in results %}
+            <tr>
+                <td>{{ r.test.title }}</td>
+                <td>{{ r.correct_count }} / {{ r.total_questions }}</td>
+                <td><strong>{{ r.score_percent }}%</strong></td>
+                <td>{{ r.submitted_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

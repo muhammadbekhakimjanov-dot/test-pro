@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div id="sec-home" class="stats-grid">
+    <div class="stat-card"><h3>Окуучулар</h3><div class="value">{{ stats.students_count }}</div></div>
+    <div class="stat-card"><h3>Тесттер</h3><div class="value">{{ stats.tests_count }}</div></div>
+    <div class="stat-card"><h3>Тапшырылды</h3><div class="value">{{ stats.completed_count }}</div></div>
+    <div class="stat-card"><h3>Орточо балл</h3><div class="value">{{ stats.avg_score }}%</div></div>
+    <div class="stat-card" style="border-top-color: #10b981;"><h3>Түз камера</h3><div class="value" id="live-cam-count">0</div></div>
+</div>
+
+<div class="panel">
+    <div class="panel-title">Окуучуларга жөнөтүү шилтемеси (Телефон жана Браузер)</div>
+    <p style="font-size: 13px; color: #475569; margin-bottom: 12px;">
+        Окуучунун телефону сиздин компьютер менен бир Wi-Fi тармагында болсо, <strong>Телефон (Wi-Fi)</strong> шилтемесин жөнөтүңүз:
+    </p>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
+        <div>
+            <label style="font-size: 12px; color: #64748b;">Телефон (Wi-Fi) дареги:</label>
+            <div style="display: flex; gap: 8px;">
+                <input type="text" id="lanLinkInput" value="{{ share_links.mobile_lan_url }}" readonly style="margin-bottom: 0;">
+                <button type="button" class="btn btn-primary btn-sm" onclick="copyLink('lanLinkInput')">Көчүрүү</button>
+            </div>
+        </div>
+        <div>
+            <label style="font-size: 12px; color: #64748b;">Компьютер дареги:</label>
+            <div style="display: flex; gap: 8px;">
+                <input type="text" id="localLinkInput" value="{{ share_links.localhost_url }}" readonly style="margin-bottom: 0;">
+                <button type="button" class="btn btn-primary btn-sm" onclick="copyLink('localLinkInput')">Көчүрүү</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="sec-cameras" class="panel">
+    <div class="panel-title">
+        <span>Камера көзөмөлү — Түз эфир (WebRTC)</span>
+        <span class="badge-ok">Активдүү</span>
+    </div>
+    <div class="camera-grid" id="admin-camera-grid"></div>
+</div>
+
+<div id="sec-alerts" class="panel">
+    <div class="panel-title">Шектүү аракеттер боюнча эскертүүлөр</div>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr><th>Убактысы</th><th>Окуучу</th><th>Эскертүү</th><th>Абалы</th></tr>
+            </thead>
+            <tbody id="alerts-table-body">
+                {% for a in alerts %}
+                <tr>
+                    <td>{{ a.timestamp.strftime('%H:%M:%S') }}</td>
+                    <td>{{ a.student.full_name }}</td>
+                    <td><span class="badge-alert">{{ a.alert_type }}</span></td>
+                    <td>
+                        {% if not a.reviewed %}
+                        <button onclick="markReviewed({{ a.id }}, this)" class="btn btn-primary btn-sm">Текшерилди</button>
+                        {% else %}
+                        <span class="badge-ok">Текшерилген</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="sec-tests" class="panel">
+    <div class="panel-title">
+        <span>1) Жаңы тест түзүү жана убакыт коюу</span>
+        <span class="badge-ok">Каалаган мүнөт</span>
+    </div>
+
+    <form action="{{ url_for('create_test') }}" method="POST" style="background: #f8fafc; padding: 18px; border-radius: 12px; border: 1px solid #e2e8f0;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 12px;">
+            <div>
+                <label style="font-size: 13px; font-weight: 600; color: #334155; display: block; margin-bottom: 6px;">Тесттин аталышы</label>
+                <input type="text" name="title" placeholder="Мисалы: Математика (30 суроо)" required style="margin-bottom: 0;">
+            </div>
+            <div>
+                <label style="font-size: 13px; font-weight: 600; color: #334155; display: block; margin-bottom: 6px;">Кыскача маалымат</label>
+                <input type="text" name="description" placeholder="Милдеттүү эмес" style="margin-bottom: 0;">
+            </div>
+            <div>
+                <label style="font-size: 13px; font-weight: 600; color: #334155; display: block; margin-bottom: 6px;">Убактысы (мүнөт)</label>
+                <input type="number" id="testDurationInput" name="duration" value="30" min="1" max="300" required style="margin-bottom: 0; font-weight: 700; color: #0f172a;">
+            </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+                <span style="font-size: 13px; color: #64748b; font-weight: 600;">Тез тандоо:</span>
+                <button type="button" class="btn btn-sm preset-time-btn" onclick="setDuration(15, this)" style="background:#e2e8f0; color:#0f172a;">15 мүн</button>
+                <button type="button" class="btn btn-sm preset-time-btn" onclick="setDuration(20, this)" style="background:#e2e8f0; color:#0f172a;">20 мүн</button>
+                <button type="button" class="btn btn-sm preset-time-btn" onclick="setDuration(30, this)" style="background:#0284c7; color:#fff;">30 мүн (жарым саат)</button>
+                <button type="button" class="btn btn-sm preset-time-btn" onclick="setDuration(45, this)" style="background:#e2e8f0; color:#0f172a;">45 мүн</button>
+                <button type="button" class="btn btn-sm preset-time-btn" onclick="setDuration(60, this)" style="background:#e2e8f0; color:#0f172a;">60 мүн (1 саат)</button>
+            </div>
+            <button type="submit" class="btn btn-primary">+ Тест түзүү</button>
+        </div>
+    </form>
+
+    <div class="table-responsive" style="margin-top: 18px;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Тест</th>
+                    <th>Суроолор</th>
+                    <th>Убакыт (мүнөт)</th>
+                    <th>Абалы</th>
+                    <th>Башкаруу</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in tests %}
+                <tr>
+                    <td>
+                        <strong>{{ t.title }}</strong>
+                        {% if t.description %}<div style="font-size: 12px; color: #64748b;">{{ t.description }}</div>{% endif %}
+                    </td>
+                    <td>{{ t.questions|length }}</td>
+                    <td>
+                        <form action="{{ url_for('update_test_time', test_id=t.id) }}" method="POST" style="display: flex; align-items: center; gap: 6px; margin: 0;">
+                            <input type="number" name="duration" value="{{ t.duration_minutes }}" min="1" max="300"
+                                   style="width: 75px; padding: 6px 8px; margin: 0; font-weight: 600;">
+                            <span style="font-size: 13px; color: #64748b;">мүн</span>
+                            <button type="submit" class="btn btn-success btn-sm">Сактоо</button>
+                        </form>
+                    </td>
+                    <td>
+                        {% if t.is_published %}
+                        <span class="badge-ok">Жарыяланган</span>
+                        {% else %}
+                        <span class="badge-alert">Токтотулган</span>
+                        {% endif %}
+                    </td>
+                    <td style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <form action="{{ url_for('toggle_test', test_id=t.id) }}" method="POST" style="display:inline;">
+                            <button class="btn btn-primary btn-sm">{{ "Өчүрүү" if t.is_published else "Жарыялоо" }}</button>
+                        </form>
+                        <form action="{{ url_for('delete_test', test_id=t.id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Өчүрөсүзбү?')">
+                            <button class="btn btn-danger btn-sm">Өчүрүү</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-title">2) Тестке суроо жана жооп варианттарын кошуу</div>
+    <form action="{{ url_for('add_question') }}" method="POST">
+        <label>Тестти тандаңыз:</label>
+        <select name="test_id" required>
+            {% for t in tests %}
+                <option value="{{ t.id }}">{{ t.title }} ({{ t.questions|length }} суроо)</option>
+            {% endfor %}
+        </select>
+
+        <label>Суроонун тексти:</label>
+        <textarea name="text" rows="2" placeholder="Суроону жазыңыз..." required></textarea>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <input type="text" name="option_a" placeholder="А варианты" required>
+            <input type="text" name="option_b" placeholder="Б варианты" required>
+            <input type="text" name="option_c" placeholder="В варианты" required>
+            <input type="text" name="option_d" placeholder="Г варианты" required>
+        </div>
+
+        <label>Туура жооп:</label>
+        <select name="correct_option" required>
+            <option value="A">А варианты</option>
+            <option value="B">Б варианты</option>
+            <option value="C">В варианты</option>
+            <option value="D">Г варианты</option>
+        </select>
+
+        <button type="submit" class="btn btn-success">Суроону сактоо</button>
+    </form>
+</div>
+
+<div id="sec-users" class="panel">
+    <div class="panel-title">Окуучу кошуу жана тизме</div>
+    <form action="{{ url_for('add_user') }}" method="POST" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+        <input type="text" name="full_name" placeholder="Аты-жөнү" required>
+        <input type="text" name="username" placeholder="Логин" required>
+        <input type="password" name="password" placeholder="Пароль" required>
+        {% if current_user.role == 'admin' %}
+        <select name="role">
+            <option value="student">Окуучу</option>
+            <option value="teacher">Мугалим</option>
+        </select>
+        {% else %}
+        <input type="hidden" name="role" value="student">
+        {% endif %}
+        <button type="submit" class="btn btn-primary" style="height: 40px;">Кошуу</button>
+    </form>
+
+    <div class="table-responsive" style="margin-top: 18px;">
+        <table>
+            <thead><tr><th>ID</th><th>Аты-жөнү</th><th>Логин</th><th>Ролу</th><th>Аракет</th></tr></thead>
+            <tbody>
+                {% for u in students + (teachers if current_user.role == 'admin' else []) %}
+                <tr>
+                    <td>{{ u.id }}</td>
+                    <td>{{ u.full_name }}</td>
+                    <td><code>{{ u.username }}</code></td>
+                    <td>{{ "Окуучу" if u.role == 'student' else "Мугалим" }}</td>
+                    <td>
+                        {% if current_user.role == 'admin' and u.id != current_user.id %}
+                        <form action="{{ url_for('delete_user', user_id=u.id) }}" method="POST" style="display:inline;">
+                            <button class="btn btn-danger btn-sm">Өчүрүү</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="sec-reports" class="panel">
+    <div class="panel-title">
+        <span>Тест жыйынтыктары</span>
+        <div style="display: flex; gap: 8px;">
+            <a href="{{ url_for('export_excel') }}" class="btn btn-success btn-sm">Excel (.xlsx)</a>
+            <a href="{{ url_for('export_pdf') }}" class="btn btn-primary btn-sm">PDF (.pdf)</a>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr><th>Окуучу</th><th>Тест</th><th>Туура</th><th>Туура эмес</th><th>Процент</th><th>Убактысы</th></tr>
+            </thead>
+            <tbody>
+                {% for r in results %}
+                <tr>
+                    <td>{{ r.student.full_name }}</td>
+                    <td>{{ r.test.title }}</td>
+                    <td>{{ r.correct_count }}</td>
+                    <td>{{ r.wrong_count }}</td>
+                    <td><strong>{{ r.score_percent }}%</strong></td>
+                    <td>{{ r.submitted_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-title">Жетишкендик графиги</div>
+    <canvas id="resultsChart" height="85"></canvas>
+</div>
+
+<script src="{{ url_for('static', filename='js/admin_cam.js') }}"></script>
+<script>
+function setDuration(minutes, btn) {
+    document.getElementById('testDurationInput').value = minutes;
+    document.querySelectorAll('.preset-time-btn').forEach(b => {
+        b.style.background = '#e2e8f0';
+        b.style.color = '#0f172a';
+    });
+    btn.style.background = '#0284c7';
+    btn.style.color = '#ffffff';
+}
+
+function copyLink(inputId) {
+    const el = document.getElementById(inputId);
+    el.select();
+    navigator.clipboard?.writeText(el.value);
+    alert("Шилтеме көчүрүлдү: " + el.value);
+}
+
+function markReviewed(id, btn) {
+    fetch(`/control/alert/review/${id}`, { method: 'POST' })
+        .then(() => { btn.outerHTML = '<span class="badge-ok">Текшерилген</span>'; });
+}
+
+const ctx = document.getElementById('resultsChart');
+if (ctx) {
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: [{% for r in results[:10] %}'{{ r.student.full_name }}',{% endfor %}],
+            datasets: [{
+                label: 'Жыйынтык (%)',
+                data: [{% for r in results[:10] %}{{ r.score_percent }},{% endfor %}],
+                backgroundColor: '#0284c7'
+            }]
+        }
+    });
+}
+</script>
+{% endblock %}

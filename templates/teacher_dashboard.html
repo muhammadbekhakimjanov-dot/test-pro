@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block content %}
+<div id="sec-create" class="panel">
+    <div class="panel-title">Жаңы тест түзүү</div>
+    <form action="{{ url_for('create_test') }}" method="POST" style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px;">
+        <input type="text" name="title" placeholder="Тесттин аталышы" required>
+        <input type="number" name="duration" placeholder="Убактысы (мүнөт)" value="20" required>
+        <button type="submit" class="btn btn-primary" style="height: 42px;">Тестти жарыялоо</button>
+    </form>
+</div>
+
+<div id="sec-questions" class="panel">
+    <div class="panel-title">Тестке суроо кошуу</div>
+    <form action="{{ url_for('add_question') }}" method="POST">
+        <label>Тестти тандаңыз:</label>
+        <select name="test_id" required>
+            {% for t in tests %}
+                <option value="{{ t.id }}">{{ t.title }} ({{ t.questions|length }} суроо)</option>
+            {% endfor %}
+        </select>
+        <textarea name="text" rows="2" placeholder="Суроонун текстин жазыңыз..." required></textarea>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <input type="text" name="option_a" placeholder="А варианты" required>
+            <input type="text" name="option_b" placeholder="Б варианты" required>
+            <input type="text" name="option_c" placeholder="В варианты" required>
+            <input type="text" name="option_d" placeholder="Г варианты" required>
+        </div>
+        <label>Туура жооп:</label>
+        <select name="correct_option">
+            <option value="A">А варианты</option>
+            <option value="B">Б варианты</option>
+            <option value="C">В варианты</option>
+            <option value="D">Г варианты</option>
+        </select>
+        <button type="submit" class="btn btn-success">Суроону сактоо</button>
+    </form>
+</div>
+
+<div id="sec-t-alerts" class="panel">
+    <div class="panel-title">Камера көзөмөлүндөгү эскертүүлөрдү карап чыгуу</div>
+    <div class="table-responsive">
+        <table>
+            <thead><tr><th>Убактысы</th><th>Окуучу</th><th>Тест</th><th>Эскертүү</th><th>Текшерүү</th></tr></thead>
+            <tbody>
+                {% for a in alerts %}
+                <tr>
+                    <td>{{ a.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                    <td>{{ a.student.full_name }}</td>
+                    <td>{{ a.test.title }}</td>
+                    <td><span class="badge-alert">{{ a.alert_type }}</span></td>
+                    <td>
+                        {% if not a.reviewed %}
+                        <button onclick="markReviewed({{ a.id }}, this)" class="btn btn-primary btn-sm">Текшерилди</button>
+                        {% else %}
+                        <span class="badge-ok">Текшерилген</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="sec-t-results" class="panel">
+    <div class="panel-title">
+        <span>Окуучулардын жыйынтыктары</span>
+        <a href="{{ url_for('export_excel') }}" class="btn btn-success btn-sm">Excel жүктөө</a>
+    </div>
+    <table>
+        <thead><tr><th>Окуучу</th><th>Тест</th><th>Туура / Жалпы</th><th>Процент</th></tr></thead>
+        <tbody>
+            {% for r in results %}
+            <tr>
+                <td>{{ r.student.full_name }}</td>
+                <td>{{ r.test.title }}</td>
+                <td>{{ r.correct_count }} / {{ r.total_questions }}</td>
+                <td><strong>{{ r.score_percent }}%</strong></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+function markReviewed(id, btn) {
+    fetch(`/teacher/alert/review/${id}`, { method: 'POST' })
+        .then(() => { btn.outerHTML = '<span class="badge-ok">Текшерилген</span>'; });
+}
+</script>
+{% endblock %}

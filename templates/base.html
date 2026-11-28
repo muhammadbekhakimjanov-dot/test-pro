@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TESTPRO — Бирдиктүү Башкаруу Панели</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    {% if current_user.is_authenticated %}
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">TESTPRO</div>
+        <ul class="sidebar-menu">
+            {% if current_user.role in ('admin', 'teacher') %}
+                <li><a href="#sec-home" class="active">Жалпы көрүнүш</a></li>
+                <li><a href="#sec-tests">Тест жана суроолор</a></li>
+                <li><a href="#sec-cameras">Түз камера</a></li>
+                <li><a href="#sec-alerts">Шектүү аракеттер</a></li>
+                <li><a href="#sec-users">Окуучулар жана шилтеме</a></li>
+                <li><a href="#sec-reports">Жыйынтыктар</a></li>
+            {% else %}
+                <li><a href="{{ url_for('student_dashboard') }}" class="active">Менин тесттерим</a></li>
+            {% endif %}
+            <li><a href="{{ url_for('logout') }}" style="color: #f87171;">Системадан чыгуу</a></li>
+        </ul>
+    </aside>
+    {% endif %}
+
+    <main class="main-content" style="{% if not current_user.is_authenticated %}margin-left:0; width:100%;{% endif %}">
+        {% if current_user.is_authenticated %}
+        <div class="topbar">
+            <button class="menu-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+            <div><strong>Колдонуучу:</strong> {{ current_user.full_name }} ({{ current_user.role|upper }})</div>
+            <a href="{{ url_for('logout') }}" class="btn btn-danger btn-sm">Чыгуу</a>
+        </div>
+        {% endif %}
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="panel" style="border-left: 5px solid #0284c7; padding: 12px 20px;">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

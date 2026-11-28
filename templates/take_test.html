@@ -1,216 +1,1020 @@
+
 <!DOCTYPE html>
-<html lang="ky">
+<html lang="{{ language }}" dir="{{ text_direction }}">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{ test.title }} — Тест тапшыруу</title>
-  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #f4f6fb; color: #18202c; padding: 14px; }
-    .container { max-width: 860px; margin: 0 auto; }
-    .card {
-      background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
-      padding: 18px; margin-bottom: 14px;
-    }
-    .header-bar {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
-    }
-    .timer {
-      background: #eff6ff; color: #1d4ed8; font-weight: 700; padding: 8px 14px;
-      border-radius: 8px; font-size: 1rem;
-    }
-    .cam-box { margin-top: 12px; }
-    .cam-box video {
-      width: 220px; max-width: 100%; height: 150px; object-fit: cover;
-      border-radius: 10px; background: #0f172a; border: 2px solid #2563eb;
-    }
-    .cam-status { font-size: 0.85rem; color: #475569; margin-top: 6px; }
-    .q-item { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; }
-    .q-title { font-weight: 700; margin-bottom: 8px; }
-    .opt {
-      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-      border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 6px; cursor: pointer;
-    }
-    .opt input { width: auto; }
-    .btn {
-      padding: 10px 18px; border-radius: 8px; border: none; font-weight: 700;
-      cursor: pointer; font-size: 0.95rem; text-decoration: none; display: inline-block;
-    }
-    .btn-primary { background: #2563eb; color: #fff; }
-    .btn-success { background: #16a34a; color: #fff; }
-    .result-box { display: none; background: #dcfce7; color: #14532d; padding: 16px; border-radius: 10px; margin-top: 14px; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{{ test.title }} — TESTPRO</title>
+
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background: #f1f5f9;
+            color: #172033;
+            padding: 14px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 3px 12px rgba(0,0,0,.03);
+        }
+
+        .header-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+        }
+
+        h1 {
+            font-size: 25px;
+            margin-bottom: 7px;
+        }
+
+        .description {
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .timer {
+            background: #eff6ff;
+            color: #1d4ed8;
+            padding: 12px 18px;
+            border-radius: 10px;
+            font-size: 19px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .timer.danger {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .language-box {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .language-box select {
+            padding: 10px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: white;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        .cam-box {
+            margin-top: 18px;
+            padding-top: 15px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .cam-box video {
+            display: block;
+            width: 240px;
+            max-width: 100%;
+            height: 165px;
+            object-fit: cover;
+            border-radius: 12px;
+            background: #0f172a;
+            border: 2px solid #2563eb;
+            margin-top: 12px;
+        }
+
+        .cam-status {
+            font-size: 14px;
+            color: #64748b;
+            margin-top: 8px;
+        }
+
+        .q-item {
+            padding: 18px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .q-title {
+            font-size: 17px;
+            font-weight: 750;
+            margin-bottom: 13px;
+            line-height: 1.6;
+        }
+
+        .opt {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 9px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: .2s;
+            line-height: 1.5;
+        }
+
+        .opt:hover {
+            background: #eff6ff;
+            border-color: #93c5fd;
+        }
+
+        .opt input {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+
+        .opt:has(input:checked) {
+            background: #eff6ff;
+            border-color: #2563eb;
+        }
+
+        .btn {
+            padding: 12px 18px;
+            border-radius: 9px;
+            border: none;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: #2563eb;
+            color: white;
+        }
+
+        .btn-success {
+            background: #16a34a;
+            color: white;
+        }
+
+        .btn:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
+        .submit-area {
+            margin-top: 20px;
+        }
+
+        .result-box {
+            display: none;
+            background: #dcfce7;
+            color: #14532d;
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 18px;
+            line-height: 1.8;
+        }
+
+        .message {
+            display: none;
+            padding: 12px;
+            border-radius: 9px;
+            margin-top: 12px;
+            font-size: 14px;
+        }
+
+        .message.error {
+            display: block;
+            color: #991b1b;
+            background: #fee2e2;
+        }
+
+        .message.info {
+            display: block;
+            color: #1e40af;
+            background: #dbeafe;
+        }
+
+        .note {
+            color: #64748b;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        [dir="rtl"] .q-title,
+        [dir="rtl"] .opt,
+        [dir="rtl"] .description {
+            text-align: right;
+        }
+
+        [dir="rtl"] .opt {
+            flex-direction: row-reverse;
+            justify-content: flex-end;
+        }
+
+        @media(max-width: 600px) {
+            body {
+                padding: 8px;
+            }
+
+            .card {
+                padding: 14px;
+            }
+
+            h1 {
+                font-size: 21px;
+            }
+
+            .timer {
+                font-size: 17px;
+            }
+
+            .cam-box video {
+                width: 100%;
+                height: 190px;
+            }
+
+            .btn {
+                width: 100%;
+                text-align: center;
+            }
+        }
+    </style>
 </head>
+
 <body>
+
 <div class="container">
-  <div class="card">
-    <div class="header-bar">
-      <div>
-        <h1>{{ test.title }}</h1>
-        <div style="color:#64748b; font-size:0.9rem;">{{ test.description }}</div>
-      </div>
-      <div class="timer" id="timerBox">Убакыт: {{ test.duration_minutes }}:00</div>
-    </div>
 
-    <div class="cam-box">
-      <button type="button" class="btn btn-primary" id="startCamBtn" onclick="initCameraAndStream()">
-        Камераны күйгүзүү
-      </button>
-      <div class="cam-status" id="camStatus">Камера азырынча күйгүзүлө элек. Баскычты басып, уруксат бериңиз.</div>
-      <video id="localVideo" autoplay playsinline muted></video>
-    </div>
-  </div>
+    <!-- ТЕСТТИН БАШКЫ БӨЛҮГҮ -->
 
-  <div class="card">
-    <form id="testForm">
-      {% for q in test.questions %}
-        <div class="q-item">
-          <div class="q-title">{{ loop.index }}. {{ q.text }}</div>
-          <label class="opt"><input type="radio" name="q_{{ q.id }}" value="A"> A) {{ q.option_a }}</label>
-          <label class="opt"><input type="radio" name="q_{{ q.id }}" value="B"> B) {{ q.option_b }}</label>
-          <label class="opt"><input type="radio" name="q_{{ q.id }}" value="C"> C) {{ q.option_c }}</label>
-          <label class="opt"><input type="radio" name="q_{{ q.id }}" value="D"> D) {{ q.option_d }}</label>
+    <div class="card">
+
+        <div class="header-bar">
+
+            <div>
+                <h1>{{ test.title }}</h1>
+
+                <div class="description">
+                    {{ test.description or '' }}
+                </div>
+            </div>
+
+            <div class="timer" id="timerBox">
+                Убакыт: {{ test.duration_minutes }}:00
+            </div>
+
         </div>
-      {% endfor %}
-      <button type="submit" class="btn btn-success">Тестти тапшыруу</button>
-    </form>
 
-    <div class="result-box" id="resultBox"></div>
-  </div>
+        <!-- ТИЛ ТАНДОО -->
+
+        <div class="language-box">
+
+            <strong>Тесттин тили:</strong>
+
+            <select id="languageSelect">
+                <option value="ky" {% if language == 'ky' %}selected{% endif %}>
+                    Кыргызча
+                </option>
+
+                <option value="uz" {% if language == 'uz' %}selected{% endif %}>
+                    Өзбекче (Кирилл)
+                </option>
+
+                <option value="ar" {% if language == 'ar' %}selected{% endif %}>
+                    العربية
+                </option>
+            </select>
+
+        </div>
+
+        <div class="note">
+            Тилди алмаштырсаңыз, белгилеген жоопторуңуз сакталат.
+        </div>
+
+        <!-- КАМЕРА -->
+
+        <div class="cam-box">
+
+            <h3>Камера аркылуу көзөмөлдөө</h3>
+
+            <button
+                type="button"
+                class="btn btn-primary"
+                id="startCamBtn"
+                onclick="initCameraAndStream()">
+
+                Камераны күйгүзүү
+
+            </button>
+
+            <div class="cam-status" id="camStatus">
+                Камера азырынча күйгүзүлө элек.
+            </div>
+
+            <video
+                id="localVideo"
+                autoplay
+                playsinline
+                muted>
+            </video>
+
+            <div class="note">
+                Камераны күйгүзүү үчүн браузерден уруксат бериңиз.
+                Камера иштебесе, мугалимге кабарлаңыз.
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ТЕСТ СУРООЛОРУ -->
+
+    <div class="card">
+
+        <form id="testForm">
+
+            {% for q in questions %}
+
+                <div class="q-item">
+
+                    <div class="q-title">
+                        {{ loop.index }}. {{ q['text'] }}
+                    </div>
+
+                    <label class="opt">
+                        <input
+                            type="radio"
+                            name="q_{{ q['id'] }}"
+                            value="A">
+                        <span>A) {{ q['option_a'] }}</span>
+                    </label>
+
+                    <label class="opt">
+                        <input
+                            type="radio"
+                            name="q_{{ q['id'] }}"
+                            value="B">
+                        <span>B) {{ q['option_b'] }}</span>
+                    </label>
+
+                    <label class="opt">
+                        <input
+                            type="radio"
+                            name="q_{{ q['id'] }}"
+                            value="C">
+                        <span>C) {{ q['option_c'] }}</span>
+                    </label>
+
+                    <label class="opt">
+                        <input
+                            type="radio"
+                            name="q_{{ q['id'] }}"
+                            value="D">
+                        <span>D) {{ q['option_d'] }}</span>
+                    </label>
+
+                </div>
+
+            {% endfor %}
+
+            <div id="errorMessage" class="message"></div>
+
+            <div class="submit-area">
+
+                <button
+                    type="submit"
+                    class="btn btn-success"
+                    id="submitBtn">
+
+                    Тестти тапшыруу
+
+                </button>
+
+            </div>
+
+        </form>
+
+
+        <!-- НАТЫЙЖА -->
+
+        <div class="result-box" id="resultBox"></div>
+
+    </div>
+
 </div>
 
+
 <script>
-  const socket = io();
-  const testId = {{ test.id }};
-  const testTitle = {{ test.title|tojson }};
-  const questionIds = [{% for q in test.questions %}{{ q.id }}{% if not loop.last %}, {% endif %}{% endfor %}];
-  const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 
-  let localStream = null;
-  const adminPeers = {};
-  let submitted = false;
+    // ---------------- НЕГИЗГИ МААЛЫМАТ ----------------
 
-  // Таймер
-  let remainingSec = {{ test.duration_minutes }} * 60;
-  const timerEl = document.getElementById('timerBox');
-  const countdown = setInterval(() => {
-    if (submitted) return;
-    remainingSec--;
-    const m = Math.max(0, Math.floor(remainingSec / 60));
-    const s = Math.max(0, remainingSec % 60);
-    timerEl.textContent = `Убакыт: ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-    if (remainingSec <= 0) {
-      clearInterval(countdown);
-      submitTestAnswers();
-    }
-  }, 1000);
+    const socket = io();
 
-  // Камераны ачуу
-  async function initCameraAndStream() {
-    const statusEl = document.getElementById('camStatus');
-    try {
-      localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      const localVideo = document.getElementById('localVideo');
-      localVideo.srcObject = localStream;
-      statusEl.textContent = 'Камера күйүп турат — байкоочуга сигнал жөнөтүлдү.';
-      socket.emit('student_stream_ready', { test_id: testId, test_title: testTitle });
-    } catch (err) {
-      statusEl.textContent = 'Камерага уруксат берилген жок же жеткиликсиз: ' + err.message;
-    }
-  }
+    const testId = {{ test.id | tojson }};
+    const testTitle = {{ test.title | tojson }};
+    const currentLanguage = {{ language | tojson }};
 
-  // Админ видео сураганда WebRTC offer түзүү
-  socket.on('admin_requests_stream', async (data) => {
-    const adminSid = data.admin_sid;
-    if (!localStream) {
-      await initCameraAndStream();
-      if (!localStream) return;
-    }
+    const questionIds = [
+        {% for q in questions %}
+            {{ q['id'] | tojson }}{% if not loop.last %},{% endif %}
+        {% endfor %}
+    ];
 
-    const pc = new RTCPeerConnection(rtcConfig);
-    adminPeers[adminSid] = pc;
-
-    localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
-
-    pc.onicecandidate = (event) => {
-      if (event.candidate) {
-        socket.emit('webrtc_ice_candidate', {
-          target_sid: adminSid,
-          candidate: event.candidate
-        });
-      }
+    const rtcConfig = {
+        iceServers: [
+            {
+                urls: 'stun:stun.l.google.com:19302'
+            }
+        ]
     };
 
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
+    let localStream = null;
+    const adminPeers = {};
 
-    socket.emit('webrtc_offer', {
-      target_sid: adminSid,
-      offer: pc.localDescription
-    });
-  });
+    let submitted = false;
+    let submitting = false;
 
-  socket.on('webrtc_answer', async (data) => {
-    const pc = adminPeers[data.sender_sid];
-    if (pc && data.answer) {
-      await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+    const timerEl = document.getElementById('timerBox');
+    const form = document.getElementById('testForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const errorMessage = document.getElementById('errorMessage');
+
+    const answerStorageKey = `testpro_answers_${testId}`;
+    const deadlineStorageKey = `testpro_deadline_${testId}`;
+
+
+    // ---------------- ЖООПТОРДУ САКТОО ----------------
+
+    function getAnswers() {
+
+        const answers = {};
+
+        questionIds.forEach(qid => {
+
+            const checked = document.querySelector(
+                `input[name="q_${qid}"]:checked`
+            );
+
+            if (checked) {
+                answers[String(qid)] = checked.value;
+            }
+
+        });
+
+        return answers;
     }
-  });
 
-  socket.on('webrtc_ice_candidate', async (data) => {
-    const pc = adminPeers[data.sender_sid];
-    if (pc && data.candidate) {
-      try {
-        await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
-      } catch (e) {
-        console.error('ICE error:', e);
-      }
+
+    function saveAnswers() {
+
+        if (submitted) return;
+
+        try {
+
+            const answers = getAnswers();
+
+            localStorage.setItem(
+                answerStorageKey,
+                JSON.stringify(answers)
+            );
+
+        } catch (error) {
+
+            console.error('Жоопторду сактоо катасы:', error);
+
+        }
+
     }
-  });
 
-  // Барактан чыгуу же башка өтмөккө өтүү эскертүүсү
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !submitted) {
-      socket.emit('proctoring_alert', {
-        test_id: testId,
-        alert_type: 'Барактан чыгуу / башка өтмөккө өтүү'
-      });
+
+    function restoreAnswers() {
+
+        try {
+
+            const saved = localStorage.getItem(answerStorageKey);
+
+            if (!saved) return;
+
+            const answers = JSON.parse(saved);
+
+            questionIds.forEach(qid => {
+
+                const answer = answers[String(qid)];
+
+                if (!answer) return;
+
+                const input = document.querySelector(
+                    `input[name="q_${qid}"][value="${answer}"]`
+                );
+
+                if (input) {
+                    input.checked = true;
+                }
+
+            });
+
+        } catch (error) {
+
+            console.error('Жоопторду калыбына келтирүү катасы:', error);
+
+        }
+
     }
-  });
 
-  async function submitTestAnswers() {
-    if (submitted) return;
-    submitted = true;
-    clearInterval(countdown);
 
-    const answers = {};
-    questionIds.forEach(qid => {
-      const checked = document.querySelector(`input[name="q_${qid}"]:checked`);
-      if (checked) answers[String(qid)] = checked.value;
+    form.addEventListener('change', saveAnswers);
+
+    restoreAnswers();
+
+
+    // ---------------- ТИЛ АЛМАШТЫРУУ ----------------
+
+    document.getElementById('languageSelect').addEventListener(
+        'change',
+        function() {
+
+            if (submitted) return;
+
+            saveAnswers();
+
+            const selectedLanguage = this.value;
+
+            const url = new URL(window.location.href);
+
+            url.searchParams.set('lang', selectedLanguage);
+
+            window.location.href = url.toString();
+
+        }
+    );
+
+
+    // ---------------- ТАЙМЕР ----------------
+
+    const durationSeconds = {{ test.duration_minutes | int }} * 60;
+
+    let deadline = Number(
+        sessionStorage.getItem(deadlineStorageKey)
+    );
+
+    if (!deadline || !Number.isFinite(deadline) || deadline <= Date.now()) {
+
+        deadline = Date.now() + durationSeconds * 1000;
+
+        sessionStorage.setItem(
+            deadlineStorageKey,
+            String(deadline)
+        );
+
+    }
+
+
+    function updateTimer() {
+
+        if (submitted) return;
+
+        const remaining = Math.max(
+            0,
+            Math.ceil((deadline - Date.now()) / 1000)
+        );
+
+        const minutes = Math.floor(remaining / 60);
+        const seconds = remaining % 60;
+
+        timerEl.textContent =
+            `Убакыт: ${String(minutes).padStart(2, '0')}:` +
+            `${String(seconds).padStart(2, '0')}`;
+
+        if (remaining <= 60) {
+            timerEl.classList.add('danger');
+        }
+
+        if (remaining <= 0) {
+
+            clearInterval(countdown);
+
+            submitTestAnswers(true);
+
+        }
+
+    }
+
+
+    updateTimer();
+
+    const countdown = setInterval(updateTimer, 1000);
+
+
+    // ---------------- КАМЕРАНЫ КҮЙГҮЗҮҮ ----------------
+
+    async function initCameraAndStream() {
+
+        const statusEl = document.getElementById('camStatus');
+        const button = document.getElementById('startCamBtn');
+
+        if (localStream) return;
+
+        if (!navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia) {
+
+            statusEl.textContent =
+                'Бул браузерде камера жеткиликтүү эмес. HTTPS керек болушу мүмкүн.';
+
+            return;
+
+        }
+
+        try {
+
+            button.disabled = true;
+
+            statusEl.textContent = 'Камера ачылып жатат...';
+
+            localStream = await navigator.mediaDevices.getUserMedia({
+
+                video: {
+                    facingMode: 'user',
+                    width: { ideal: 640 },
+                    height: { ideal: 480 }
+                },
+
+                audio: false
+
+            });
+
+            const video = document.getElementById('localVideo');
+
+            video.srcObject = localStream;
+
+            statusEl.textContent =
+                'Камера күйүп турат. Байкоочуга сигнал жөнөтүлдү.';
+
+            button.textContent = 'Камера күйүп турат';
+
+            socket.emit('student_stream_ready', {
+
+                test_id: testId,
+                test_title: testTitle
+
+            });
+
+        } catch (error) {
+
+            localStream = null;
+
+            button.disabled = false;
+
+            statusEl.textContent =
+                'Камера иштеген жок: ' + error.message;
+
+        }
+
+    }
+
+
+    // ---------------- SOCKET БАЙЛАНЫШЫ ----------------
+
+    socket.on('connect', function() {
+
+        console.log('TESTPRO серверине байланыш түзүлдү.');
+
     });
 
-    const res = await fetch(`/student/test/${testId}/submit`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answers })
+
+    socket.on('connect_error', function(error) {
+
+        console.error('Socket байланышы:', error.message);
+
     });
-    const data = await res.json();
 
-    const box = document.getElementById('resultBox');
-    box.style.display = 'block';
-    box.innerHTML = `
-      <h3>Тест кабыл алынды!</h3>
-      <p>Туура жооптор: <strong>${data.correct} / ${data.total}</strong> (${data.percent}%)</p>
-      <p style="margin-top:10px;"><a href="/student" class="btn btn-primary">Кабинетке кайтуу</a></p>
-    `;
-    document.getElementById('testForm').style.display = 'none';
-  }
 
-  document.getElementById('testForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    submitTestAnswers();
-  });
+    // Администратор түз эфир сураганда
+
+    socket.on('admin_requests_stream', async function(data) {
+
+        try {
+
+            const adminSid = data.admin_sid;
+
+            if (!localStream) {
+
+                await initCameraAndStream();
+
+                if (!localStream) return;
+
+            }
+
+            if (adminPeers[adminSid]) {
+                adminPeers[adminSid].close();
+            }
+
+            const pc = new RTCPeerConnection(rtcConfig);
+
+            adminPeers[adminSid] = pc;
+
+            localStream.getTracks().forEach(track => {
+
+                pc.addTrack(track, localStream);
+
+            });
+
+
+            pc.onicecandidate = function(event) {
+
+                if (event.candidate) {
+
+                    socket.emit('webrtc_ice_candidate', {
+
+                        target_sid: adminSid,
+                        candidate: event.candidate
+
+                    });
+
+                }
+
+            };
+
+
+            const offer = await pc.createOffer();
+
+            await pc.setLocalDescription(offer);
+
+            socket.emit('webrtc_offer', {
+
+                target_sid: adminSid,
+                offer: pc.localDescription
+
+            });
+
+        } catch (error) {
+
+            console.error('WebRTC offer катасы:', error);
+
+        }
+
+    });
+
+
+    // Администратордун жообу
+
+    socket.on('webrtc_answer', async function(data) {
+
+        try {
+
+            const pc = adminPeers[data.sender_sid];
+
+            if (pc && data.answer) {
+
+                await pc.setRemoteDescription(
+                    new RTCSessionDescription(data.answer)
+                );
+
+            }
+
+        } catch (error) {
+
+            console.error('WebRTC answer катасы:', error);
+
+        }
+
+    });
+
+
+    // ICE байланыш маалыматтары
+
+    socket.on('webrtc_ice_candidate', async function(data) {
+
+        try {
+
+            const pc = adminPeers[data.sender_sid];
+
+            if (pc && data.candidate) {
+
+                await pc.addIceCandidate(
+                    new RTCIceCandidate(data.candidate)
+                );
+
+            }
+
+        } catch (error) {
+
+            console.error('ICE катасы:', error);
+
+        }
+
+    });
+
+
+    // ---------------- ШЕКТҮҮ АРАКЕТТЕР ----------------
+
+    document.addEventListener('visibilitychange', function() {
+
+        if (document.hidden && !submitted) {
+
+            socket.emit('proctoring_alert', {
+
+                test_id: testId,
+
+                alert_type:
+                    'Окуучу тест учурунда башка өтмөккө өттү же барактан чыкты.'
+
+            });
+
+        }
+
+    });
+
+
+    window.addEventListener('blur', function() {
+
+        if (!submitted) {
+
+            console.log('Тест терезеси фокустан чыкты.');
+
+        }
+
+    });
+
+
+    // ---------------- ТЕСТТИ ТАПШЫРУУ ----------------
+
+    async function submitTestAnswers(automatic = false) {
+
+        if (submitted || submitting) return;
+
+        submitting = true;
+
+        submitBtn.disabled = true;
+
+        submitBtn.textContent = 'Жөнөтүлүүдө...';
+
+        errorMessage.className = 'message';
+        errorMessage.textContent = '';
+
+        saveAnswers();
+
+        const answers = getAnswers();
+
+        try {
+
+            const response = await fetch(
+                `/student/test/${testId}/submit`,
+                {
+                    method: 'POST',
+
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+
+                    body: JSON.stringify({
+                        answers: answers
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok || data.status !== 'success') {
+
+                throw new Error(
+                    data.message || 'Тестти жөнөтүүдө ката чыкты.'
+                );
+
+            }
+
+
+            submitted = true;
+
+            clearInterval(countdown);
+
+            localStorage.removeItem(answerStorageKey);
+
+            sessionStorage.removeItem(deadlineStorageKey);
+
+
+            const box = document.getElementById('resultBox');
+
+            box.style.display = 'block';
+
+            box.innerHTML = `
+                <h2>Тест ийгиликтүү кабыл алынды!</h2>
+
+                <p>
+                    Туура жооптор:
+                    <strong>${data.correct} / ${data.total}</strong>
+                </p>
+
+                <p>
+                    Жыйынтык:
+                    <strong>${data.percent}%</strong>
+                </p>
+
+                ${automatic
+                    ? '<p>Убакыт бүткөндүктөн тест автоматтык тапшырылды.</p>'
+                    : ''
+                }
+
+                <br>
+
+                <a href="/student" class="btn btn-primary">
+                    Окуучунун кабинетине кайтуу
+                </a>
+            `;
+
+
+            form.style.display = 'none';
+
+            document.getElementById('languageSelect').disabled = true;
+
+            submitBtn.textContent = 'Тест тапшырылды';
+
+
+            // Камераны токтотуу
+
+            if (localStream) {
+
+                localStream.getTracks().forEach(track => track.stop());
+
+                localStream = null;
+
+            }
+
+        } catch (error) {
+
+            console.error('Тест жөнөтүү катасы:', error);
+
+            submitting = false;
+
+            submitBtn.disabled = false;
+
+            submitBtn.textContent = 'Кайра жөнөтүү';
+
+            errorMessage.className = 'message error';
+
+            errorMessage.textContent =
+                'Ката чыкты: ' + error.message +
+                ' Интернет байланышын текшерип, кайра аракет кылыңыз.';
+
+        }
+
+    }
+
+
+    form.addEventListener('submit', function(event) {
+
+        event.preventDefault();
+
+        if (submitted) return;
+
+        const confirmed = confirm(
+            'Тестти тапшырууну каалайсызбы?'
+        );
+
+        if (confirmed) {
+
+            submitTestAnswers(false);
+
+        }
+
+    });
+
+
+    // ---------------- БАРАКТАН ЧЫГУУ ----------------
+
+    window.addEventListener('beforeunload', function() {
+
+        if (localStream) {
+
+            localStream.getTracks().forEach(track => track.stop());
+
+        }
+
+        Object.values(adminPeers).forEach(pc => pc.close());
+
+    });
+
+
 </script>
+
 </body>
 </html>

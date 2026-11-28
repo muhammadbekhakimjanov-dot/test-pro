@@ -1,84 +1,216 @@
-{% extends "base.html" %}
-{% block content %}
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface"></script>
-
-<div id="camera-permission-modal" class="panel" style="text-align: center; max-width: 550px; margin: 40px auto;">
-    <h2 style="color: #0f172a; margin-bottom: 12px;">Камера көзөмөлүнө уруксат</h2>
-    <p style="color: #475569; margin-bottom: 20px; font-size: 14px;">
-        <strong>"{{ test.title }}"</strong> тестин баштоо үчүн камераңызды күйгүзүүгө уруксат беришиңиз керек. Видео жазылбайт.
-    </p>
-    <button id="start-cam-btn" class="btn btn-primary">Камерага уруксат берүү жана Тестти баштоо</button>
-</div>
-
-<div id="test-workspace" style="display: none;">
-    <div class="topbar" style="flex-direction: column; align-items: stretch; gap: 10px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-            <div><strong>{{ test.title }}</strong> <span style="color: #64748b;">| Суроолор: {{ test.questions|length }}</span></div>
-            <div id="timer-badge" style="background: #fef2f2; color: #dc2626; padding: 6px 14px; border-radius: 20px; font-size: 17px; font-weight: 700;">
-                ⏱ Калган убакыт: <span id="timer">{{ test.duration_minutes }}:00</span>
-            </div>
-        </div>
-        <div style="width: 100%; height: 6px; background: #e2e8f0; border-radius: 99px; overflow: hidden;">
-            <div id="timer-bar" style="width: 100%; height: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8); transition: width 1s linear;"></div>
-        </div>
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ test.title }} — Тест тапшыруу</title>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #f4f6fb; color: #18202c; padding: 14px; }
+    .container { max-width: 860px; margin: 0 auto; }
+    .card {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+      padding: 18px; margin-bottom: 14px;
+    }
+    .header-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .timer {
+      background: #eff6ff; color: #1d4ed8; font-weight: 700; padding: 8px 14px;
+      border-radius: 8px; font-size: 1rem;
+    }
+    .cam-box { margin-top: 12px; }
+    .cam-box video {
+      width: 220px; max-width: 100%; height: 150px; object-fit: cover;
+      border-radius: 10px; background: #0f172a; border: 2px solid #2563eb;
+    }
+    .cam-status { font-size: 0.85rem; color: #475569; margin-top: 6px; }
+    .q-item { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; }
+    .q-title { font-weight: 700; margin-bottom: 8px; }
+    .opt {
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+      border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 6px; cursor: pointer;
+    }
+    .opt input { width: auto; }
+    .btn {
+      padding: 10px 18px; border-radius: 8px; border: none; font-weight: 700;
+      cursor: pointer; font-size: 0.95rem; text-decoration: none; display: inline-block;
+    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .result-box { display: none; background: #dcfce7; color: #14532d; padding: 16px; border-radius: 10px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <div class="header-bar">
+      <div>
+        <h1>{{ test.title }}</h1>
+        <div style="color:#64748b; font-size:0.9rem;">{{ test.description }}</div>
+      </div>
+      <div class="timer" id="timerBox">Убакыт: {{ test.duration_minutes }}:00</div>
     </div>
 
-    <div style="display: grid; grid-template-columns: 3fr 1fr; gap: 20px;">
-        <div class="panel">
-            <div id="question-nav" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;">
-                {% for q in test.questions %}
-                <button type="button" class="btn btn-sm q-nav-btn" id="nav-btn-{{ loop.index0 }}"
-                        onclick="showQuestion({{ loop.index0 }})" style="background: #e2e8f0; color: #0f172a;">
-                    {{ loop.index }}
-                </button>
-                {% endfor %}
-            </div>
-
-            {% for q in test.questions %}
-            <div class="question-slide" id="q-slide-{{ loop.index0 }}" style="display: {% if loop.index0 == 0 %}block{% else %}none{% endif %};">
-                <h3 style="margin-bottom: 16px;">{{ loop.index }}. {{ q.text }}</h3>
-                <div style="display: flex; flex-direction: column; gap: 10px;">
-                    {% for opt, text in [('A', q.option_a), ('B', q.option_b), ('C', q.option_c), ('D', q.option_d)] %}
-                    <label style="padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 10px;">
-                        <input type="radio" name="q_{{ q.id }}" value="{{ opt }}" style="width: auto; margin: 0;"
-                               onchange="saveAnswer({{ q.id }}, '{{ opt }}', {{ loop.parent.index0 }})">
-                        <span><strong>{{ opt }})</strong> {{ text }}</span>
-                    </label>
-                    {% endfor %}
-                </div>
-            </div>
-            {% endfor %}
-
-            <div style="display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 25px;">
-                <button type="button" class="btn btn-primary" onclick="prevQuestion()">← Мурунку</button>
-                <button type="button" class="btn btn-primary" onclick="nextQuestion()">Кийинки →</button>
-                <button type="button" class="btn btn-success" onclick="finishTest()">Тестти аяктоо</button>
-            </div>
-        </div>
-
-        <div class="panel" style="padding: 12px;">
-            <h4 style="margin-bottom: 8px; font-size: 14px;">Сиздин камераңыз (Түз эфир)</h4>
-            <video id="localVideo" autoplay muted playsinline style="width: 100%; border-radius: 8px; background: #000;"></video>
-            <div id="proctor-status" style="margin-top: 10px; font-size: 12px; color: #15803d;">
-                ● Камера активдүү, бет аныкталды.
-            </div>
-        </div>
+    <div class="cam-box">
+      <button type="button" class="btn btn-primary" id="startCamBtn" onclick="initCameraAndStream()">
+        Камераны күйгүзүү
+      </button>
+      <div class="cam-status" id="camStatus">Камера азырынча күйгүзүлө элек. Баскычты басып, уруксат бериңиз.</div>
+      <video id="localVideo" autoplay playsinline muted></video>
     </div>
-</div>
+  </div>
 
-<div id="result-modal" class="panel" style="display: none; text-align: center; max-width: 500px; margin: 40px auto;">
-    <h2 style="color: #10b981; margin-bottom: 10px;">Тест аяктады!</h2>
-    <p id="result-summary" style="font-size: 18px; margin-bottom: 20px;"></p>
-    <a href="{{ url_for('student_dashboard') }}" class="btn btn-primary">Башкы бетке кайтуу</a>
+  <div class="card">
+    <form id="testForm">
+      {% for q in test.questions %}
+        <div class="q-item">
+          <div class="q-title">{{ loop.index }}. {{ q.text }}</div>
+          <label class="opt"><input type="radio" name="q_{{ q.id }}" value="A"> A) {{ q.option_a }}</label>
+          <label class="opt"><input type="radio" name="q_{{ q.id }}" value="B"> B) {{ q.option_b }}</label>
+          <label class="opt"><input type="radio" name="q_{{ q.id }}" value="C"> C) {{ q.option_c }}</label>
+          <label class="opt"><input type="radio" name="q_{{ q.id }}" value="D"> D) {{ q.option_d }}</label>
+        </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-success">Тестти тапшыруу</button>
+    </form>
+
+    <div class="result-box" id="resultBox"></div>
+  </div>
 </div>
 
 <script>
-    const TEST_ID = {{ test.id }};
-    const TEST_TITLE = "{{ test.title }}";
-    const TOTAL_QUESTIONS = {{ test.questions|length }};
-    let timeRemaining = {{ test.duration_minutes }} * 60;
-    const TOTAL_SECONDS = timeRemaining;
+  const socket = io();
+  const testId = {{ test.id }};
+  const testTitle = {{ test.title|tojson }};
+  const questionIds = [{% for q in test.questions %}{{ q.id }}{% if not loop.last %}, {% endif %}{% endfor %}];
+  const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+  let localStream = null;
+  const adminPeers = {};
+  let submitted = false;
+
+  // Таймер
+  let remainingSec = {{ test.duration_minutes }} * 60;
+  const timerEl = document.getElementById('timerBox');
+  const countdown = setInterval(() => {
+    if (submitted) return;
+    remainingSec--;
+    const m = Math.max(0, Math.floor(remainingSec / 60));
+    const s = Math.max(0, remainingSec % 60);
+    timerEl.textContent = `Убакыт: ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    if (remainingSec <= 0) {
+      clearInterval(countdown);
+      submitTestAnswers();
+    }
+  }, 1000);
+
+  // Камераны ачуу
+  async function initCameraAndStream() {
+    const statusEl = document.getElementById('camStatus');
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      const localVideo = document.getElementById('localVideo');
+      localVideo.srcObject = localStream;
+      statusEl.textContent = 'Камера күйүп турат — байкоочуга сигнал жөнөтүлдү.';
+      socket.emit('student_stream_ready', { test_id: testId, test_title: testTitle });
+    } catch (err) {
+      statusEl.textContent = 'Камерага уруксат берилген жок же жеткиликсиз: ' + err.message;
+    }
+  }
+
+  // Админ видео сураганда WebRTC offer түзүү
+  socket.on('admin_requests_stream', async (data) => {
+    const adminSid = data.admin_sid;
+    if (!localStream) {
+      await initCameraAndStream();
+      if (!localStream) return;
+    }
+
+    const pc = new RTCPeerConnection(rtcConfig);
+    adminPeers[adminSid] = pc;
+
+    localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+    pc.onicecandidate = (event) => {
+      if (event.candidate) {
+        socket.emit('webrtc_ice_candidate', {
+          target_sid: adminSid,
+          candidate: event.candidate
+        });
+      }
+    };
+
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+
+    socket.emit('webrtc_offer', {
+      target_sid: adminSid,
+      offer: pc.localDescription
+    });
+  });
+
+  socket.on('webrtc_answer', async (data) => {
+    const pc = adminPeers[data.sender_sid];
+    if (pc && data.answer) {
+      await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+    }
+  });
+
+  socket.on('webrtc_ice_candidate', async (data) => {
+    const pc = adminPeers[data.sender_sid];
+    if (pc && data.candidate) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+      } catch (e) {
+        console.error('ICE error:', e);
+      }
+    }
+  });
+
+  // Барактан чыгуу же башка өтмөккө өтүү эскертүүсү
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !submitted) {
+      socket.emit('proctoring_alert', {
+        test_id: testId,
+        alert_type: 'Барактан чыгуу / башка өтмөккө өтүү'
+      });
+    }
+  });
+
+  async function submitTestAnswers() {
+    if (submitted) return;
+    submitted = true;
+    clearInterval(countdown);
+
+    const answers = {};
+    questionIds.forEach(qid => {
+      const checked = document.querySelector(`input[name="q_${qid}"]:checked`);
+      if (checked) answers[String(qid)] = checked.value;
+    });
+
+    const res = await fetch(`/student/test/${testId}/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answers })
+    });
+    const data = await res.json();
+
+    const box = document.getElementById('resultBox');
+    box.style.display = 'block';
+    box.innerHTML = `
+      <h3>Тест кабыл алынды!</h3>
+      <p>Туура жооптор: <strong>${data.correct} / ${data.total}</strong> (${data.percent}%)</p>
+      <p style="margin-top:10px;"><a href="/student" class="btn btn-primary">Кабинетке кайтуу</a></p>
+    `;
+    document.getElementById('testForm').style.display = 'none';
+  }
+
+  document.getElementById('testForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitTestAnswers();
+  });
 </script>
-<script src="{{ url_for('static', filename='js/proctoring.js') }}"></script>
-{% endblock %}
+</body>
+</html>

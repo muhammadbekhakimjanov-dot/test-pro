@@ -216,15 +216,37 @@ def toggle_test(test_id):
     return redirect(url_for('control_dashboard'))
 
 
+
 @app.route('/control/test/delete/<int:test_id>', methods=['POST'])
 @login_required
-@role_required('admin', 'teacher')
+@role_required('admin')
 def delete_test(test_id):
     test = db.get_or_404(Test, test_id)
-    db.session.delete(test)
-    db.session.commit()
-    flash("Тест өчүрүлдү.", "info")
+
+    try:
+        # Тестке тиешелүү жыйынтыктарды өчүрүү
+        TestResult.query.filter_by(test_id=test.id).delete(
+            synchronize_session=False
+        )
+
+        # Камера эскертүүлөрүн өчүрүү
+        ProctoringAlert.query.filter_by(test_id=test.id).delete(
+            synchronize_session=False
+        )
+
+        # Тестти жана бардык суроолорун өчүрүү
+        db.session.delete(test)
+        db.session.commit()
+
+        flash("Тест, суроолор, жыйынтыктар жана эскертүүлөр толук өчүрүлдү!", "success")
+
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("TEST DELETE ERROR")
+        flash("Тестти өчүрүүдө ката чыкты!", "danger")
+
     return redirect(url_for('control_dashboard'))
+
 
 
 @app.route('/control/test/update_time/<int:test_id>', methods=['POST'])

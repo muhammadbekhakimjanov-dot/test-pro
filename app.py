@@ -1,3 +1,6 @@
+import eventlet
+eventlet.monkey_patch()
+
 import os
 import io
 import socket
@@ -14,7 +17,12 @@ from models import db, User, Test, Question, TestResult, ProctoringAlert
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'testpro-super-secret-key-2026')
-app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///testpro.db')
+
+database_url = os.environ.get('DATABASE_URL', 'sqlite:///testpro.db')
+if database_url.startswith('postgres://'):
+    database_url = database_url.replace('postgres://', 'postgresql://', 1)
+
+app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db.init_app(app)
@@ -67,7 +75,10 @@ def init_db():
             db.session.commit()
 
 
-init_db()
+try:
+    init_db()
+except Exception as e:
+    print(f"init_db warning: {e}")
 
 
 def redirect_by_role(role):
@@ -150,7 +161,9 @@ def add_user():
     if current_user.role != 'admin' and role != 'student':
         role = 'student'
 
-    if User.query.filter_by(username=username).first():
+    if not username or not password:
+        flash("Логин жана пароль бош болбошу керек!", "danger")
+    elif User.query.filter_by(username=username).first():
         flash("Мындай логин мурунтан бар!", "danger")
     else:
         u = User(full_name=full_name, username=username, role=role)
@@ -165,7 +178,7 @@ def add_user():
 @login_required
 @role_required('admin')
 def delete_user(user_id):
-    user = User.query.get_or_404(user_id)
+    user = db.get_or_404(User, user_id)
     if user.id != current_user.id:
         db.session.delete(user)
         db.session.commit()
@@ -199,7 +212,7 @@ def create_test():
 @login_required
 @role_required('admin', 'teacher')
 def toggle_test(test_id):
-    test = Test.query.get_or_404(test_id)
+    test = db.get_or_404(Test, test_id)
     test.is_published = not test.is_published
     db.session.commit()
     flash(f"«{test.title}» тестинин абалы өзгөртүлдү.", "info")
@@ -210,7 +223,7 @@ def toggle_test(test_id):
 @login_required
 @role_required('admin', 'teacher')
 def delete_test(test_id):
-    test = Test.query.get_or_404(test_id)
+    test = db.get_or_404(Test, test_id)
     db.session.delete(test)
     db.session.commit()
     flash("Тест өчүрүлдү.", "info")
@@ -221,7 +234,7 @@ def delete_test(test_id):
 @login_required
 @role_required('admin', 'teacher')
 def update_test_time(test_id):
-    test = Test.query.get_or_404(test_id)
+    test = db.get_or_404(Test, test_id)
     new_duration = int(request.form.get('duration', test.duration_minutes))
     if new_duration < 1:
         new_duration = 1
@@ -243,7 +256,7 @@ def add_question():
         option_b=(request.form.get('option_b') or '').strip(),
         option_c=(request.form.get('option_c') or '').strip(),
         option_d=(request.form.get('option_d') or '').strip(),
-        correct_option=request.form.get('correct_option')
+        correct_option=(request.form.get('correct_option') or 'A').strip()
     )
     db.session.add(q)
     db.session.commit()
@@ -255,7 +268,7 @@ def add_question():
 @login_required
 @role_required('admin', 'teacher')
 def review_alert(alert_id):
-    alert = ProctoringAlert.query.get_or_404(alert_id)
+    alert = db.get_or_404(ProctoringAlert, alert_id)
     alert.reviewed = True
     db.session.commit()
     return jsonify({'status': 'ok'})
@@ -274,7 +287,7 @@ def student_dashboard():
 @login_required
 @role_required('student')
 def take_test(test_id):
-    test = Test.query.get_or_404(test_id)
+    test = db.get_or_404(Test, test_id)
     if not test.is_published:
         flash("Бул тест учурда активдүү эмес.", "warning")
         return redirect(url_for('student_dashboard'))
@@ -288,7 +301,7 @@ def take_test(test_id):
 @login_required
 @role_required('student')
 def submit_test(test_id):
-    test = Test.query.get_or_404(test_id)
+    test = db.get_or_404(Test, test_id)
     data = request.json or {}
     answers = data.get('answers', {})
 
@@ -334,13 +347,16 @@ def export_excel():
     results = TestResult.query.all()
     for r in results:
         alert_count = ProctoringAlert.query.filter_by(student_id=r.student_id, test_id=r.test_id).count()
+        student_name = r.student.full_name if r.student else f"ID:{r.student_id}"
+        test_title = r.test.title if r.test else f"ID:{r.test_id}"
+        submitted_str = r.submitted_at.strftime("%Y-%m-%d %H:%M") if r.submitted_at else ""
         ws.append([
-            r.student.full_name,
-            r.test.title,
+            student_name,
+            test_title,
             r.correct_count,
             r.wrong_count,
             r.score_percent,
-            r.submitted_at.strftime("%Y-%m-%d %H:%M"),
+            submitted_str,
             alert_count
         ])
 
@@ -393,6 +409,7 @@ def handle_admin_join():
 @socketio.on('student_stream_ready')
 def handle_student_ready(data):
     if current_user.is_authenticated and current_user.role == 'student':
+        data = data or {}
         active_streams[request.sid] = {
             'student_id': current_user.id,
             'student_name': current_user.full_name,
@@ -439,6 +456,7 @@ def handle_request_stream(data):
 @socketio.on('proctoring_alert')
 def handle_proctoring_alert(data):
     if current_user.is_authenticated and current_user.role == 'student':
+        data = data or {}
         alert = ProctoringAlert(
             student_id=current_user.id,
             test_id=data.get('test_id'),

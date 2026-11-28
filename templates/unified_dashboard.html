@@ -4,323 +4,65 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TestPro — Башкаруу панели</title>
+  <title>TESTPRO — Башкаруу панели</title>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
 
   <style>
     :root {
-      --bg: #f4f6fb;
-      --card: #ffffff;
-      --text: #18202c;
-      --muted: #5c677d;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --success: #16a34a;
-      --danger: #dc2626;
-      --warning: #d97706;
-      --border: #e2e8f0;
+      --bg:#f4f6fb; --card:#fff; --text:#18202c;
+      --muted:#5c677d; --primary:#2563eb;
+      --success:#16a34a; --danger:#dc2626;
+      --warning:#d97706; --border:#e2e8f0;
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-    }
-
-    body {
-      background: var(--bg);
-      color: var(--text);
-      padding: 16px;
-      line-height: 1.45;
-    }
-
-    .container {
-      max-width: 1280px;
-      margin: 0 auto;
-    }
-
-    .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      background: var(--card);
-      padding: 16px 20px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      margin-bottom: 18px;
-    }
-
-    .topbar h1 {
-      font-size: 1.25rem;
-    }
-
-    .sub {
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: none;
-      cursor: pointer;
-      font-size: 0.9rem;
-      font-weight: 600;
-      text-decoration: none;
-      transition: 0.15s;
-    }
-
-    .btn-primary {
-      background: var(--primary);
-      color: #fff;
-    }
-
-    .btn-primary:hover {
-      background: var(--primary-hover);
-    }
-
-    .btn-success {
-      background: var(--success);
-      color: #fff;
-    }
-
-    .btn-warning {
-      background: var(--warning);
-      color: #fff;
-    }
-
-    .btn-danger {
-      background: var(--danger);
-      color: #fff;
-    }
-
-    .btn-outline {
-      background: #fff;
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .btn-sm {
-      padding: 6px 10px;
-      font-size: 0.8rem;
-    }
-
-    .flash-list {
-      margin-bottom: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .flash {
-      padding: 12px 16px;
-      border-radius: 8px;
-      font-weight: 500;
-      border: 1px solid transparent;
-    }
-
-    .flash-success {
-      background: #dcfce7;
-      color: #166534;
-      border-color: #86efac;
-    }
-
-    .flash-danger {
-      background: #fee2e2;
-      color: #991b1b;
-      border-color: #fca5a5;
-    }
-
-    .flash-warning {
-      background: #fef3c7;
-      color: #92400e;
-      border-color: #fcd34d;
-    }
-
-    .flash-info {
-      background: #dbeafe;
-      color: #1e40af;
-      border-color: #93c5fd;
-    }
-
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-
-    .stat-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 16px;
-    }
-
-    .stat-label {
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-
-    .stat-val {
-      font-size: 1.5rem;
-      font-weight: 700;
-      margin-top: 4px;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 16px;
-      margin-bottom: 18px;
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
-      margin-bottom: 18px;
-    }
-
-    .card h2 {
-      font-size: 1.05rem;
-      margin-bottom: 12px;
-    }
-
-    .form-row {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-
-    .form-grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    label {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--muted);
-    }
-
-    input, select, textarea {
-      width: 100%;
-      padding: 9px 11px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.92rem;
-      background: #fff;
-      color: var(--text);
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.88rem;
-    }
-
-    th, td {
-      padding: 10px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-      vertical-align: middle;
-    }
-
-    th {
-      background: #f8fafc;
-      color: var(--muted);
-      font-weight: 600;
-    }
-
-    .badge {
-      padding: 3px 8px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 700;
-    }
-
-    .badge-on {
-      background: #dcfce7;
-      color: #166534;
-    }
-
-    .badge-off {
-      background: #fee2e2;
-      color: #991b1b;
-    }
-
-    .streams-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 14px;
-    }
-
-    .stream-box {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      background: #f8fafc;
-    }
-
-    .stream-box video {
-      width: 100%;
-      height: 200px;
-      object-fit: cover;
-      background: #0f172a;
-      border-radius: 8px;
-      margin-top: 8px;
-    }
-
-    .inline-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
-
-    .translation-actions {
-      min-width: 155px;
-    }
-
-    .translation-actions form {
-      margin-bottom: 6px;
-    }
-
-    .translation-actions button {
-      width: 100%;
-    }
-
-    @media (max-width: 600px) {
-      body {
-        padding: 8px;
-      }
-
-      .form-grid-2 {
-        grid-template-columns: 1fr;
-      }
-
-      .grid-2 {
-        grid-template-columns: 1fr;
-      }
-
-      .topbar {
-        padding: 14px;
-      }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,sans-serif; }
+    body { background:var(--bg); color:var(--text); padding:16px; line-height:1.45; }
+    .container { max-width:1280px; margin:auto; }
+    .topbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; background:var(--card); padding:16px 20px; border-radius:12px; border:1px solid var(--border); margin-bottom:18px; }
+    .topbar h1 { font-size:1.25rem; }
+    .sub { font-size:.85rem; color:var(--muted); }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:8px 14px; border-radius:8px; border:none; cursor:pointer; font-size:.9rem; font-weight:600; text-decoration:none; }
+    .btn-primary { background:var(--primary); color:white; }
+    .btn-success { background:var(--success); color:white; }
+    .btn-warning { background:var(--warning); color:white; }
+    .btn-danger { background:var(--danger); color:white; }
+    .btn-outline { background:white; color:var(--text); border:1px solid var(--border); }
+    .btn-sm { padding:6px 10px; font-size:.8rem; }
+    .flash-list { margin-bottom:16px; display:flex; flex-direction:column; gap:8px; }
+    .flash { padding:12px 16px; border-radius:8px; font-weight:500; }
+    .flash-success { background:#dcfce7; color:#166534; }
+    .flash-danger { background:#fee2e2; color:#991b1b; }
+    .flash-warning { background:#fef3c7; color:#92400e; }
+    .flash-info { background:#dbeafe; color:#1e40af; }
+    .stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:18px; }
+    .stat-card,.card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
+    .stat-label { font-size:.8rem; color:var(--muted); }
+    .stat-val { font-size:1.5rem; font-weight:700; margin-top:4px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; margin-bottom:18px; }
+    .card { margin-bottom:18px; }
+    .card h2 { font-size:1.05rem; margin-bottom:12px; }
+    .form-row { display:flex; flex-direction:column; gap:6px; margin-bottom:10px; }
+    .form-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    label { font-size:.85rem; font-weight:600; color:var(--muted); }
+    input,select,textarea { width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-size:.92rem; background:white; color:var(--text); }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:.88rem; }
+    th,td { padding:10px; border-bottom:1px solid var(--border); text-align:left; vertical-align:middle; }
+    th { background:#f8fafc; color:var(--muted); font-weight:600; }
+    .badge { padding:3px 8px; border-radius:999px; font-size:.75rem; font-weight:700; }
+    .badge-on { background:#dcfce7; color:#166534; }
+    .badge-off { background:#fee2e2; color:#991b1b; }
+    .streams-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
+    .stream-box { border:1px solid var(--border); border-radius:10px; padding:12px; background:#f8fafc; }
+    .stream-box video { width:100%; height:200px; object-fit:cover; background:#0f172a; border-radius:8px; margin-top:8px; }
+    .inline-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .translation-actions { min-width:155px; }
+    .translation-actions form { margin-bottom:6px; }
+    .translation-actions button { width:100%; }
+    .hint { background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; padding:10px; border-radius:8px; font-size:.85rem; margin-bottom:12px; }
+    @media(max-width:600px) {
+      body { padding:8px; }
+      .form-grid-2,.grid-2 { grid-template-columns:1fr; }
+      .topbar { padding:14px; }
     }
   </style>
 </head>
@@ -328,10 +70,10 @@
 <body>
 <div class="container">
 
-  <!-- Жогорку панель -->
+  <!-- ЖОГОРКУ ПАНЕЛЬ -->
   <div class="topbar">
     <div>
-      <h1>TestPro — Башкаруу жана Прокторинг панели</h1>
+      <h1>TESTPRO — Башкаруу жана прокторинг панели</h1>
       <div class="sub">
         Кирген колдонуучу:
         <strong>{{ current_user.full_name }}</strong>
@@ -341,115 +83,104 @@
     </div>
 
     <div class="inline-actions">
-      <a href="{{ url_for('export_excel') }}" class="btn btn-success btn-sm">
-        Excel жүктөө
-      </a>
-
-      <a href="{{ url_for('export_pdf') }}" class="btn btn-outline btn-sm">
-        PDF жүктөө
-      </a>
-
-      <a href="{{ url_for('logout') }}" class="btn btn-danger btn-sm">
-        Чыгуу
-      </a>
+      <a href="{{ url_for('export_excel') }}" class="btn btn-success btn-sm">Excel жүктөө</a>
+      <a href="{{ url_for('export_pdf') }}" class="btn btn-outline btn-sm">PDF жүктөө</a>
+      <a href="{{ url_for('logout') }}" class="btn btn-danger btn-sm">Чыгуу</a>
     </div>
   </div>
 
-  <!-- Билдирүүлөр -->
+  <!-- БИЛДИРҮҮЛӨР -->
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
       <div class="flash-list">
         {% for category, message in messages %}
-          <div class="flash flash-{{ category }}">
-            {{ message }}
-          </div>
+          <div class="flash flash-{{ category }}">{{ message }}</div>
         {% endfor %}
       </div>
     {% endif %}
   {% endwith %}
 
-  <!-- Статистика -->
+  <!-- СТАТИСТИКА -->
   <div class="stats-grid">
     <div class="stat-card">
       <div class="stat-label">Окуучулар</div>
       <div class="stat-val">{{ stats.students_count }}</div>
     </div>
-
     <div class="stat-card">
       <div class="stat-label">Мугалимдер</div>
       <div class="stat-val">{{ stats.teachers_count }}</div>
     </div>
-
     <div class="stat-card">
       <div class="stat-label">Тесттер</div>
       <div class="stat-val">{{ stats.tests_count }}</div>
     </div>
-
     <div class="stat-card">
       <div class="stat-label">Тапшырылган тесттер</div>
       <div class="stat-val">{{ stats.completed_count }}</div>
     </div>
-
     <div class="stat-card">
-      <div class="stat-label">Орточо балл (%)</div>
+      <div class="stat-label">Орточо балл</div>
       <div class="stat-val">{{ stats.avg_score }}%</div>
     </div>
   </div>
 
-  <!-- Жандуу камера -->
+  <!-- КАМЕРА -->
   <div class="card">
-    <h2>Окуучулардын жандуу камерасы (WebRTC түз эфир)</h2>
-
-    <p class="sub" style="margin-bottom: 12px;">
+    <h2>Окуучулардын жандуу камерасы</h2>
+    <p class="sub" style="margin-bottom:12px;">
       Окуучу тестке кирип камерага уруксат бергенде бул жерде көрүнөт.
-      Видеону ачуу үчүн «Камерага улануу» баскычын басыңыз.
     </p>
-
     <div id="streamsContainer" class="streams-grid">
-      <div class="sub" id="noStreamsMsg">
-        Азырынча активдүү камера агымы жок.
-      </div>
+      <div class="sub" id="noStreamsMsg">Азырынча активдүү камера агымы жок.</div>
     </div>
   </div>
 
-  <!-- Тест түзүү жана суроо кошуу -->
+  <!-- ТЕСТ ТҮЗҮҮ ЖАНА СУРОО КОШУУ -->
   <div class="grid-2">
 
     <div class="card">
       <h2>1. Жаңы тест түзүү</h2>
 
+      <div class="hint">
+        Бул жерден ар бир окуучуга канча суроо бериле турганын белгилейсиз.
+        Мисалы: 10, 20, 30, 50 же 100.
+      </div>
+
       <form method="POST" action="{{ url_for('create_test') }}">
         <div class="form-row">
           <label for="test_title">Тесттин аталышы</label>
-          <input
-            id="test_title"
-            type="text"
-            name="title"
-            placeholder="Мисалы: Ислам тарыхы"
-            required
-          >
+          <input id="test_title" type="text" name="title"
+                 placeholder="Мисалы: Ислам тарыхы" required>
         </div>
 
         <div class="form-row">
           <label for="test_desc">Кыскача сүрөттөмө</label>
-          <input
-            id="test_desc"
-            type="text"
-            name="description"
-            placeholder="Тест боюнча эскертүү"
-          >
+          <input id="test_desc" type="text" name="description"
+                 placeholder="Тест боюнча эскертүү">
         </div>
 
         <div class="form-row">
-          <label for="test_duration">Убактысы (мүнөт)</label>
+          <label for="test_duration">Тест убактысы (мүнөт)</label>
+          <input id="test_duration" type="number" name="duration"
+                 value="20" min="1" required>
+        </div>
+
+        <div class="form-row">
+          <label for="questions_per_student">
+            Ар бир окуучуга берилүүчү суроолордун саны
+          </label>
           <input
-            id="test_duration"
+            id="questions_per_student"
             type="number"
-            name="duration"
-            value="20"
+            name="questions_per_student"
+            value="30"
             min="1"
+            max="10000"
             required
           >
+          <small class="sub">
+            Суроолор банкы 200 менен чектелбейт. Керектүү санды өзүңүз жазыңыз.
+          </small>
         </div>
 
         <button type="submit" class="btn btn-primary">
@@ -458,16 +189,14 @@
       </form>
     </div>
 
-    <!-- Суроо кошуу -->
+    <!-- СУРОО КОШУУ -->
     <div class="card">
       <h2>2. Тестке суроо кошуу</h2>
 
       {% if tests %}
         <form method="POST" action="{{ url_for('add_question') }}">
-
           <div class="form-row">
             <label for="q_test_id">Тестти тандаңыз</label>
-
             <select id="q_test_id" name="test_id" required>
               {% for t in tests %}
                 <option value="{{ t.id }}">
@@ -479,13 +208,8 @@
 
           <div class="form-row">
             <label for="q_text">Суроонун тексти</label>
-            <textarea
-              id="q_text"
-              name="text"
-              rows="2"
-              placeholder="Суроону жазыңыз..."
-              required
-            ></textarea>
+            <textarea id="q_text" name="text" rows="2"
+                      placeholder="Суроону жазыңыз..." required></textarea>
           </div>
 
           <div class="form-grid-2">
@@ -493,17 +217,14 @@
               <label>A варианты</label>
               <input type="text" name="option_a" required>
             </div>
-
             <div class="form-row">
               <label>B варианты</label>
               <input type="text" name="option_b" required>
             </div>
-
             <div class="form-row">
               <label>C варианты</label>
               <input type="text" name="option_c" required>
             </div>
-
             <div class="form-row">
               <label>D варианты</label>
               <input type="text" name="option_d" required>
@@ -512,7 +233,6 @@
 
           <div class="form-row">
             <label for="q_correct">Туура жооп</label>
-
             <select id="q_correct" name="correct_option" required>
               <option value="A">A</option>
               <option value="B">B</option>
@@ -521,33 +241,29 @@
             </select>
           </div>
 
-          <button type="submit" class="btn btn-success">
-            Суроону кошуу
-          </button>
+          <button type="submit" class="btn btn-success">Суроону кошуу</button>
         </form>
       {% else %}
-        <p class="sub">
-          Алгач жаңы тест түзүңүз.
-        </p>
+        <p class="sub">Алгач жаңы тест түзүңүз.</p>
       {% endif %}
     </div>
   </div>
 
-  <!-- Тесттердин тизмеси -->
+  <!-- ТЕСТТЕР -->
   <div class="card">
-    <h2>Түзүлгөн тесттер жана тилдерге которуу</h2>
-
-    <p class="sub" style="margin-bottom: 12px;">
-      Керектүү тесттин жанындагы баскычты басып, суроолорду өзбекче же арабчага которуңуз.
+    <h2>Түзүлгөн тесттер жана башкаруу</h2>
+    <p class="sub" style="margin-bottom:12px;">
+      Ар бир тестке суроолорду кошуп, окуучуга берилүүчү суроолордун санын өзгөртө аласыз.
     </p>
 
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Аталышы</th>
-            <th>Суроолор</th>
-            <th>Убактысы</th>
+            <th>Тесттин аталышы</th>
+            <th>Банктагы суроолор</th>
+            <th>Окуучуга берилет</th>
+            <th>Убакыт</th>
             <th>Абалы</th>
             <th>Башкаруу</th>
             <th>Котормо</th>
@@ -565,22 +281,30 @@
               <td>{{ t.questions|length }}</td>
 
               <td>
-                <form
-                  method="POST"
-                  action="{{ url_for('update_test_time', test_id=t.id) }}"
-                  class="inline-actions"
-                >
+                <form method="POST"
+                      action="{{ url_for('update_test_questions_count', test_id=t.id) }}"
+                      class="inline-actions">
                   <input
                     type="number"
-                    name="duration"
-                    value="{{ t.duration_minutes }}"
+                    name="questions_per_student"
+                    value="{{ t.questions_per_student }}"
                     min="1"
-                    style="width: 72px; padding: 5px;"
+                    max="10000"
+                    required
+                    style="width:75px;padding:6px;"
                   >
+                  <button type="submit" class="btn btn-primary btn-sm">Сактоо</button>
+                </form>
+              </td>
 
-                  <button type="submit" class="btn btn-outline btn-sm">
-                    Сактоо
-                  </button>
+              <td>
+                <form method="POST"
+                      action="{{ url_for('update_test_time', test_id=t.id) }}"
+                      class="inline-actions">
+                  <input type="number" name="duration"
+                         value="{{ t.duration_minutes }}" min="1"
+                         style="width:70px;padding:6px;">
+                  <button type="submit" class="btn btn-outline btn-sm">Сактоо</button>
                 </form>
               </td>
 
@@ -592,77 +316,46 @@
                 {% endif %}
               </td>
 
-              <!-- Башкаруу -->
               <td>
                 <div class="inline-actions">
-
-                  <form
-                    method="POST"
-                    action="{{ url_for('toggle_test', test_id=t.id) }}"
-                  >
+                  <form method="POST"
+                        action="{{ url_for('toggle_test', test_id=t.id) }}">
                     <button type="submit" class="btn btn-warning btn-sm">
                       {{ "Өчүрүү" if t.is_published else "Жарыялоо" }}
                     </button>
                   </form>
 
-                  <form
-                    method="POST"
-                    action="{{ url_for('delete_test', test_id=t.id) }}"
-                    onsubmit="return confirm('Бул тестти жана ага тиешелүү маалыматтарды толугу менен өчүрөсүзбү?');"
-                  >
-                    <button type="submit" class="btn btn-danger btn-sm">
-                      Өчүрүү
-                    </button>
-                  </form>
-
+                  {% if current_user.role == 'admin' %}
+                    <form method="POST"
+                          action="{{ url_for('delete_test', test_id=t.id) }}"
+                          onsubmit="return confirm('Бул тестти жана ага тиешелүү маалыматтарды өчүрөсүзбү?');">
+                      <button type="submit" class="btn btn-danger btn-sm">Жок кылуу</button>
+                    </form>
+                  {% endif %}
                 </div>
               </td>
 
-              <!-- КОТОРМО БАСкычтары -->
               <td>
                 <div class="translation-actions">
-
-                  <form
-                    method="POST"
-                    action="/control/test/{{ t.id }}/translate"
-                    onsubmit="return confirm('Бул тесттин суроолорун өзбек тилине которосузбу?');"
-                  >
-                    <input
-                      type="hidden"
-                      name="language"
-                      value="uz"
-                    >
-
-                    <button type="submit" class="btn btn-primary btn-sm">
-                      🇺🇿 Өзбекче которуу
-                    </button>
+                  <form method="POST"
+                        action="{{ url_for('translate_test', test_id=t.id) }}"
+                        onsubmit="return confirm('Өзбек тилине которосузбу?');">
+                    <input type="hidden" name="language" value="uz">
+                    <button type="submit" class="btn btn-primary btn-sm">🇺🇿 Өзбекче</button>
                   </form>
 
-                  <form
-                    method="POST"
-                    action="/control/test/{{ t.id }}/translate"
-                    onsubmit="return confirm('Бул тесттин суроолорун араб тилине которосузбу?');"
-                  >
-                    <input
-                      type="hidden"
-                      name="language"
-                      value="ar"
-                    >
-
-                    <button type="submit" class="btn btn-success btn-sm">
-                      🇸🇦 Арабча которуу
-                    </button>
+                  <form method="POST"
+                        action="{{ url_for('translate_test', test_id=t.id) }}"
+                        onsubmit="return confirm('Араб тилине которосузбу?');">
+                    <input type="hidden" name="language" value="ar">
+                    <button type="submit" class="btn btn-success btn-sm">🇸🇦 Арабча</button>
                   </form>
-
                 </div>
               </td>
             </tr>
-
           {% else %}
             <tr>
-              <td colspan="6" class="sub">
-                Азырынча тест түзүлө элек.
-              </td>
+              <td colspan="7" class="sub">Азырынча тест түзүлө элек.</td>
             </tr>
           {% endfor %}
         </tbody>
@@ -670,95 +363,62 @@
     </div>
   </div>
 
-  <!-- Колдонуучу кошуу жана окуучулар -->
+  <!-- КОЛДОНУУЧУ КОШУУ ЖАНА ОКУУЧУЛАР -->
   <div class="grid-2">
 
     <div class="card">
       <h2>Окуучу / колдонуучу кошуу</h2>
 
       <form method="POST" action="{{ url_for('add_user') }}">
-
         <div class="form-row">
           <label>Аты-жөнү</label>
-          <input
-            type="text"
-            name="full_name"
-            placeholder="Мисалы: Бекзат уулу Азамат"
-            required
-          >
+          <input type="text" name="full_name" placeholder="Аты-жөнү" required>
         </div>
 
         <div class="form-grid-2">
           <div class="form-row">
-            <label>Логин (username)</label>
-            <input
-              type="text"
-              name="username"
-              placeholder="student2"
-              required
-            >
+            <label>Логин</label>
+            <input type="text" name="username" required>
           </div>
-
           <div class="form-row">
             <label>Пароль</label>
-            <input
-              type="password"
-              name="password"
-              placeholder="Пароль"
-              required
-            >
+            <input type="password" name="password" required>
           </div>
         </div>
 
         <div class="form-row">
           <label>Роль</label>
-
           <select name="role">
-            <option value="student">Окуучу (student)</option>
-
+            <option value="student">Окуучу</option>
             {% if current_user.role == 'admin' %}
-              <option value="teacher">Мугалим (teacher)</option>
-              <option value="admin">Администратор (admin)</option>
+              <option value="teacher">Мугалим</option>
+              <option value="admin">Администратор</option>
             {% endif %}
           </select>
         </div>
 
-        <button type="submit" class="btn btn-primary">
-          Колдонуучуну кошуу
-        </button>
+        <button type="submit" class="btn btn-primary">Колдонуучуну кошуу</button>
       </form>
     </div>
 
-    <!-- Окуучулардын тизмеси -->
     <div class="card">
       <h2>Катталган окуучулар ({{ students|length }})</h2>
-
       <div class="table-wrap">
         <table>
           <thead>
-            <tr>
-              <th>Аты-жөнү</th>
-              <th>Логин</th>
-              <th>Аракет</th>
-            </tr>
+            <tr><th>Аты-жөнү</th><th>Логин</th><th>Аракет</th></tr>
           </thead>
-
           <tbody>
             {% for s in students %}
               <tr>
                 <td>{{ s.full_name }}</td>
                 <td><code>{{ s.username }}</code></td>
-
                 <td>
                   {% if current_user.role == 'admin' %}
-                    <form
-                      method="POST"
-                      action="{{ url_for('delete_user', user_id=s.id) }}"
-                      onsubmit="return confirm('Бул колдонуучуну өчүрөсүзбү?');"
-                    >
-                      <button type="submit" class="btn btn-danger btn-sm">
-                        Өчүрүү
-                      </button>
+                    <form method="POST"
+                          action="{{ url_for('delete_user', user_id=s.id) }}"
+                          onsubmit="return confirm('Бул колдонуучуну өчүрөсүзбү?');">
+                      <button type="submit" class="btn btn-danger btn-sm">Өчүрүү</button>
                     </form>
                   {% else %}
                     —
@@ -766,11 +426,7 @@
                 </td>
               </tr>
             {% else %}
-              <tr>
-                <td colspan="3" class="sub">
-                  Окуучулар жок.
-                </td>
-              </tr>
+              <tr><td colspan="3" class="sub">Окуучулар жок.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -778,41 +434,25 @@
     </div>
   </div>
 
-  <!-- Прокторинг жана жыйынтыктар -->
+  <!-- ПРОКТОРИНГ ЖАНА ЖЫЙЫНТЫКТАР -->
   <div class="grid-2">
 
     <div class="card">
       <h2>Прокторинг эскертүүлөрү</h2>
-
-      <div id="alertsList" class="table-wrap">
+      <div class="table-wrap">
         <table>
           <thead>
-            <tr>
-              <th>Окуучу</th>
-              <th>Түрү</th>
-              <th>Абал</th>
-            </tr>
+            <tr><th>Окуучу</th><th>Түрү</th><th>Абал</th></tr>
           </thead>
-
           <tbody>
             {% for a in alerts %}
               <tr>
-                <td>
-                  {{ a.student.full_name if a.student else a.student_id }}
-                </td>
-
+                <td>{{ a.student.full_name if a.student else a.student_id }}</td>
                 <td>{{ a.alert_type }}</td>
-
-                <td>
-                  {{ "Каралды" if a.reviewed else "Жаңы" }}
-                </td>
+                <td>{{ "Каралды" if a.reviewed else "Жаңы" }}</td>
               </tr>
             {% else %}
-              <tr>
-                <td colspan="3" class="sub">
-                  Эскертүүлөр жок.
-                </td>
-              </tr>
+              <tr><td colspan="3" class="sub">Эскертүүлөр жок.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -821,39 +461,23 @@
 
     <div class="card">
       <h2>Тест жыйынтыктары</h2>
-
       <div class="table-wrap">
         <table>
           <thead>
-            <tr>
-              <th>Окуучу</th>
-              <th>Тест</th>
-              <th>Балл</th>
-            </tr>
+            <tr><th>Окуучу</th><th>Тест</th><th>Балл</th></tr>
           </thead>
-
           <tbody>
             {% for r in results %}
               <tr>
-                <td>
-                  {{ r.student.full_name if r.student else r.student_id }}
-                </td>
-
-                <td>
-                  {{ r.test.title if r.test else r.test_id }}
-                </td>
-
+                <td>{{ r.student.full_name if r.student else r.student_id }}</td>
+                <td>{{ r.test.title if r.test else r.test_id }}</td>
                 <td>
                   <strong>{{ r.score_percent }}%</strong>
                   ({{ r.correct_count }}/{{ r.total_questions }})
                 </td>
               </tr>
             {% else %}
-              <tr>
-                <td colspan="3" class="sub">
-                  Азырынча жыйынтык жок.
-                </td>
-              </tr>
+              <tr><td colspan="3" class="sub">Азырынча жыйынтык жок.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -863,17 +487,13 @@
 
 </div>
 
-<!-- WebRTC камера системасы -->
+<!-- КАМЕРА / WEBRTC -->
 <script>
   const socket = io();
   const peerConnections = {};
 
   const rtcConfig = {
-    iceServers: [
-      {
-        urls: 'stun:stun.l.google.com:19302'
-      }
-    ]
+    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
   };
 
   socket.on('connect', () => {
@@ -882,10 +502,7 @@
 
   function renderStudentCard(sid, studentName, testTitle) {
     const noMsg = document.getElementById('noStreamsMsg');
-
-    if (noMsg) {
-      noMsg.remove();
-    }
+    if (noMsg) noMsg.remove();
 
     let box = document.getElementById('stream-' + sid);
 
@@ -909,9 +526,7 @@
       button.type = 'button';
       button.className = 'btn btn-primary btn-sm';
       button.textContent = 'Камерага улануу';
-      button.addEventListener('click', () => {
-        connectToStudent(sid);
-      });
+      button.addEventListener('click', () => connectToStudent(sid));
 
       const video = document.createElement('video');
       video.id = 'video-' + sid;
@@ -931,10 +546,7 @@
 
   function removeStudentCard(sid) {
     const box = document.getElementById('stream-' + sid);
-
-    if (box) {
-      box.remove();
-    }
+    if (box) box.remove();
 
     if (peerConnections[sid]) {
       peerConnections[sid].close();
@@ -942,7 +554,6 @@
     }
 
     const container = document.getElementById('streamsContainer');
-
     if (container && container.children.length === 0) {
       container.innerHTML =
         '<div class="sub" id="noStreamsMsg">Азырынча активдүү камера агымы жок.</div>';
@@ -950,27 +561,17 @@
   }
 
   function connectToStudent(studentSid) {
-    socket.emit('request_stream', {
-      student_sid: studentSid
-    });
+    socket.emit('request_stream', { student_sid: studentSid });
   }
 
   socket.on('active_students_list', (streams) => {
     Object.entries(streams || {}).forEach(([sid, info]) => {
-      renderStudentCard(
-        sid,
-        info.student_name,
-        info.test_title
-      );
+      renderStudentCard(sid, info.student_name, info.test_title);
     });
   });
 
   socket.on('new_student_stream', (data) => {
-    renderStudentCard(
-      data.sid,
-      data.student_name,
-      data.test_title
-    );
+    renderStudentCard(data.sid, data.student_name, data.test_title);
   });
 
   socket.on('student_stream_disconnected', (data) => {
@@ -979,23 +580,15 @@
 
   socket.on('webrtc_offer', async (data) => {
     const senderSid = data.sender_sid;
+    renderStudentCard(senderSid, data.student_name, 'Түз эфир');
 
-    renderStudentCard(
-      senderSid,
-      data.student_name,
-      'Түз эфир'
-    );
-
-    if (peerConnections[senderSid]) {
-      peerConnections[senderSid].close();
-    }
+    if (peerConnections[senderSid]) peerConnections[senderSid].close();
 
     const pc = new RTCPeerConnection(rtcConfig);
     peerConnections[senderSid] = pc;
 
     pc.ontrack = (event) => {
       const videoEl = document.getElementById('video-' + senderSid);
-
       if (videoEl && event.streams && event.streams[0]) {
         videoEl.srcObject = event.streams[0];
       }
@@ -1011,19 +604,14 @@
     };
 
     try {
-      await pc.setRemoteDescription(
-        new RTCSessionDescription(data.offer)
-      );
-
+      await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
       const answer = await pc.createAnswer();
-
       await pc.setLocalDescription(answer);
 
       socket.emit('webrtc_answer', {
         target_sid: senderSid,
         answer: pc.localDescription
       });
-
     } catch (error) {
       console.error('WebRTC offer error:', error);
     }
@@ -1034,9 +622,7 @@
 
     if (pc && data.candidate) {
       try {
-        await pc.addIceCandidate(
-          new RTCIceCandidate(data.candidate)
-        );
+        await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
       } catch (error) {
         console.error('ICE error:', error);
       }

@@ -4,7 +4,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>{{ test.title }} — TESTPRO</title>
 
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
@@ -264,12 +263,9 @@
 
 <div class="container">
 
-    <!-- ТЕСТТИН БАШКЫ БӨЛҮГҮ -->
-
     <div class="card">
 
         <div class="header-bar">
-
             <div>
                 <h1>{{ test.title }}</h1>
 
@@ -281,13 +277,9 @@
             <div class="timer" id="timerBox">
                 Убакыт: {{ test.duration_minutes }}:00
             </div>
-
         </div>
 
-        <!-- ТИЛ ТАНДОО -->
-
         <div class="language-box">
-
             <strong>Тесттин тили:</strong>
 
             <select id="languageSelect">
@@ -303,51 +295,35 @@
                     العربية
                 </option>
             </select>
-
         </div>
 
         <div class="note">
-            Тилди алмаштырсаңыз, белгилеген жоопторуңуз сакталат.
+            Тилди алмаштырсаңыз, белгилеген жоопторуңуз браузерде сакталат.
         </div>
 
-        <!-- КАМЕРА -->
-
         <div class="cam-box">
-
             <h3>Камера аркылуу көзөмөлдөө</h3>
 
             <button
                 type="button"
                 class="btn btn-primary"
-                id="startCamBtn"
-                onclick="initCameraAndStream()">
-
+                id="startCamBtn">
                 Камераны күйгүзүү
-
             </button>
 
             <div class="cam-status" id="camStatus">
                 Камера азырынча күйгүзүлө элек.
             </div>
 
-            <video
-                id="localVideo"
-                autoplay
-                playsinline
-                muted>
-            </video>
+            <video id="localVideo" autoplay playsinline muted></video>
 
             <div class="note">
                 Камераны күйгүзүү үчүн браузерден уруксат бериңиз.
                 Камера иштебесе, мугалимге кабарлаңыз.
             </div>
-
         </div>
 
     </div>
-
-
-    <!-- ТЕСТ СУРООЛОРУ -->
 
     <div class="card">
 
@@ -400,22 +376,15 @@
             <div id="errorMessage" class="message"></div>
 
             <div class="submit-area">
-
                 <button
                     type="submit"
                     class="btn btn-success"
                     id="submitBtn">
-
                     Тестти тапшыруу
-
                 </button>
-
             </div>
 
         </form>
-
-
-        <!-- НАТЫЙЖА -->
 
         <div class="result-box" id="resultBox"></div>
 
@@ -425,8 +394,9 @@
 
 
 <script>
-
-    // ---------------- НЕГИЗГИ МААЛЫМАТ ----------------
+    // ============================================
+    // 1. НЕГИЗГИ МААЛЫМАТ
+    // ============================================
 
     const socket = io();
 
@@ -443,7 +413,7 @@
     const rtcConfig = {
         iceServers: [
             {
-                urls: 'stun:stun.l.google.com:19302'
+                urls: "stun:stun.l.google.com:19302"
             }
         ]
     };
@@ -453,24 +423,27 @@
 
     let submitted = false;
     let submitting = false;
+    let countdown = null;
+    let lastVisibilityAlert = 0;
 
-    const timerEl = document.getElementById('timerBox');
-    const form = document.getElementById('testForm');
-    const submitBtn = document.getElementById('submitBtn');
-    const errorMessage = document.getElementById('errorMessage');
+    const timerEl = document.getElementById("timerBox");
+    const form = document.getElementById("testForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const errorMessage = document.getElementById("errorMessage");
+    const resultBox = document.getElementById("resultBox");
 
     const answerStorageKey = `testpro_answers_${testId}`;
     const deadlineStorageKey = `testpro_deadline_${testId}`;
 
 
-    // ---------------- ЖООПТОРДУ САКТОО ----------------
+    // ============================================
+    // 2. ЖООПТОРДУ ОКУУ
+    // ============================================
 
     function getAnswers() {
-
         const answers = {};
 
         questionIds.forEach(qid => {
-
             const checked = document.querySelector(
                 `input[name="q_${qid}"]:checked`
             );
@@ -478,50 +451,52 @@
             if (checked) {
                 answers[String(qid)] = checked.value;
             }
-
         });
 
         return answers;
     }
 
 
-    function saveAnswers() {
+    // ============================================
+    // 3. ЖООПТОРДУ САКТОО
+    // ============================================
 
+    function saveAnswers() {
         if (submitted) return;
 
         try {
-
             const answers = getAnswers();
 
             localStorage.setItem(
                 answerStorageKey,
                 JSON.stringify(answers)
             );
-
         } catch (error) {
-
-            console.error('Жоопторду сактоо катасы:', error);
-
+            console.error("Жоопторду сактоо катасы:", error);
         }
-
     }
 
 
+    // ============================================
+    // 4. САКТАЛГАН ЖООПТОРДУ КАЙРА КАЛЫБЫНА КЕЛТИРҮҮ
+    // ============================================
+
     function restoreAnswers() {
-
         try {
-
             const saved = localStorage.getItem(answerStorageKey);
 
             if (!saved) return;
 
             const answers = JSON.parse(saved);
 
-            questionIds.forEach(qid => {
+            if (!answers || typeof answers !== "object") return;
 
+            questionIds.forEach(qid => {
                 const answer = answers[String(qid)];
 
-                if (!answer) return;
+                if (!["A", "B", "C", "D"].includes(answer)) {
+                    return;
+                }
 
                 const input = document.querySelector(
                     `input[name="q_${qid}"][value="${answer}"]`
@@ -530,46 +505,42 @@
                 if (input) {
                     input.checked = true;
                 }
-
             });
 
         } catch (error) {
-
-            console.error('Жоопторду калыбына келтирүү катасы:', error);
-
+            console.error("Жоопторду калыбына келтирүү катасы:", error);
         }
-
     }
 
-
-    form.addEventListener('change', saveAnswers);
+    form.addEventListener("change", saveAnswers);
 
     restoreAnswers();
 
 
-    // ---------------- ТИЛ АЛМАШТЫРУУ ----------------
+    // ============================================
+    // 5. ТИЛ АЛМАШТЫРУУ
+    // ============================================
 
-    document.getElementById('languageSelect').addEventListener(
-        'change',
+    document.getElementById("languageSelect").addEventListener(
+        "change",
         function() {
-
-            if (submitted) return;
+            if (submitted || submitting) return;
 
             saveAnswers();
 
             const selectedLanguage = this.value;
-
             const url = new URL(window.location.href);
 
-            url.searchParams.set('lang', selectedLanguage);
+            url.searchParams.set("lang", selectedLanguage);
 
             window.location.href = url.toString();
-
         }
     );
 
 
-    // ---------------- ТАЙМЕР ----------------
+    // ============================================
+    // 6. ТАЙМЕР
+    // ============================================
 
     const durationSeconds = {{ test.duration_minutes | int }} * 60;
 
@@ -577,20 +548,20 @@
         sessionStorage.getItem(deadlineStorageKey)
     );
 
-    if (!deadline || !Number.isFinite(deadline) || deadline <= Date.now()) {
+    // Таймер биринчи жолу гана башталат.
+    // Мөөнөт бүтүп калса, кайрадан жаңы убакыт берилбейт.
 
+    if (!Number.isFinite(deadline) || deadline <= 0) {
         deadline = Date.now() + durationSeconds * 1000;
 
         sessionStorage.setItem(
             deadlineStorageKey,
             String(deadline)
         );
-
     }
 
 
     function updateTimer() {
-
         if (submitted) return;
 
         const remaining = Math.max(
@@ -602,130 +573,140 @@
         const seconds = remaining % 60;
 
         timerEl.textContent =
-            `Убакыт: ${String(minutes).padStart(2, '0')}:` +
-            `${String(seconds).padStart(2, '0')}`;
+            "Убакыт: " +
+            String(minutes).padStart(2, "0") +
+            ":" +
+            String(seconds).padStart(2, "0");
 
         if (remaining <= 60) {
-            timerEl.classList.add('danger');
+            timerEl.classList.add("danger");
         }
 
         if (remaining <= 0) {
-
-            clearInterval(countdown);
+            if (countdown !== null) {
+                clearInterval(countdown);
+            }
 
             submitTestAnswers(true);
-
         }
-
     }
-
 
     updateTimer();
 
-    const countdown = setInterval(updateTimer, 1000);
+    countdown = setInterval(updateTimer, 1000);
 
 
-    // ---------------- КАМЕРАНЫ КҮЙГҮЗҮҮ ----------------
+    // ============================================
+    // 7. КАМЕРАНЫ КҮЙГҮЗҮҮ
+    // ============================================
 
     async function initCameraAndStream() {
-
-        const statusEl = document.getElementById('camStatus');
-        const button = document.getElementById('startCamBtn');
+        const statusEl = document.getElementById("camStatus");
+        const button = document.getElementById("startCamBtn");
 
         if (localStream) return;
 
-        if (!navigator.mediaDevices ||
-            !navigator.mediaDevices.getUserMedia) {
-
+        if (
+            !navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia
+        ) {
             statusEl.textContent =
-                'Бул браузерде камера жеткиликтүү эмес. HTTPS керек болушу мүмкүн.';
+                "Камера жеткиликтүү эмес. HTTPS аркылуу ачып көрүңүз.";
 
             return;
-
         }
 
         try {
-
             button.disabled = true;
-
-            statusEl.textContent = 'Камера ачылып жатат...';
+            statusEl.textContent = "Камера ачылып жатат...";
 
             localStream = await navigator.mediaDevices.getUserMedia({
-
                 video: {
-                    facingMode: 'user',
+                    facingMode: "user",
                     width: { ideal: 640 },
                     height: { ideal: 480 }
                 },
-
                 audio: false
-
             });
 
-            const video = document.getElementById('localVideo');
+            const video = document.getElementById("localVideo");
 
             video.srcObject = localStream;
 
             statusEl.textContent =
-                'Камера күйүп турат. Байкоочуга сигнал жөнөтүлдү.';
+                "Камера күйүп турат. Байкоочуга сигнал жөнөтүлдү.";
 
-            button.textContent = 'Камера күйүп турат';
+            button.textContent = "Камера күйүп турат";
 
-            socket.emit('student_stream_ready', {
-
-                test_id: testId,
-                test_title: testTitle
-
-            });
+            // Серверге окуучунун камерасы даяр экенин билдирүү.
+            if (socket.connected) {
+                socket.emit("student_stream_ready", {
+                    test_id: testId,
+                    test_title: testTitle
+                });
+            }
 
         } catch (error) {
-
             localStream = null;
-
             button.disabled = false;
 
             statusEl.textContent =
-                'Камера иштеген жок: ' + error.message;
+                "Камера иштеген жок: " + error.message;
 
+            console.error("Камера катасы:", error);
         }
-
     }
 
+    document.getElementById("startCamBtn").addEventListener(
+        "click",
+        initCameraAndStream
+    );
 
-    // ---------------- SOCKET БАЙЛАНЫШЫ ----------------
 
-    socket.on('connect', function() {
+    // ============================================
+    // 8. SOCKET БАЙЛАНЫШЫ
+    // ============================================
 
-        console.log('TESTPRO серверине байланыш түзүлдү.');
+    socket.on("connect", function() {
+        console.log("TESTPRO серверине байланыш түзүлдү.");
 
+        // Камера мурда күйгүзүлгөн болсо, серверге кайра билдирүү.
+        if (localStream) {
+            socket.emit("student_stream_ready", {
+                test_id: testId,
+                test_title: testTitle
+            });
+        }
     });
 
 
-    socket.on('connect_error', function(error) {
-
-        console.error('Socket байланышы:', error.message);
-
+    socket.on("connect_error", function(error) {
+        console.error("Socket байланышы:", error.message);
     });
 
 
-    // Администратор түз эфир сураганда
+    // ============================================
+    // 9. АДМИНИСТРАТОР ТҮЗ ЭФИР СУРАГАНДА
+    // ============================================
 
-    socket.on('admin_requests_stream', async function(data) {
-
+    socket.on("admin_requests_stream", async function(data) {
         try {
-
             const adminSid = data.admin_sid;
 
-            if (!localStream) {
+            if (!adminSid) {
+                console.error("Администратордун SID маалыматы жок.");
+                return;
+            }
 
+            if (!localStream) {
                 await initCameraAndStream();
 
                 if (!localStream) return;
-
             }
 
             if (adminPeers[adminSid]) {
                 adminPeers[adminSid].close();
+                delete adminPeers[adminSid];
             }
 
             const pc = new RTCPeerConnection(rtcConfig);
@@ -733,286 +714,282 @@
             adminPeers[adminSid] = pc;
 
             localStream.getTracks().forEach(track => {
-
                 pc.addTrack(track, localStream);
-
             });
 
-
             pc.onicecandidate = function(event) {
-
                 if (event.candidate) {
-
-                    socket.emit('webrtc_ice_candidate', {
-
+                    socket.emit("webrtc_ice_candidate", {
                         target_sid: adminSid,
                         candidate: event.candidate
-
                     });
-
                 }
-
             };
 
+            pc.onconnectionstatechange = function() {
+                console.log(
+                    "Камера байланышы:",
+                    pc.connectionState
+                );
+            };
 
             const offer = await pc.createOffer();
 
             await pc.setLocalDescription(offer);
 
-            socket.emit('webrtc_offer', {
-
+            socket.emit("webrtc_offer", {
                 target_sid: adminSid,
                 offer: pc.localDescription
-
             });
 
         } catch (error) {
-
-            console.error('WebRTC offer катасы:', error);
-
+            console.error("WebRTC offer катасы:", error);
         }
-
     });
 
 
-    // Администратордун жообу
+    // ============================================
+    // 10. АДМИНИСТРАТОРДУН ЖООБУ
+    // ============================================
 
-    socket.on('webrtc_answer', async function(data) {
-
+    socket.on("webrtc_answer", async function(data) {
         try {
-
             const pc = adminPeers[data.sender_sid];
 
             if (pc && data.answer) {
-
                 await pc.setRemoteDescription(
                     new RTCSessionDescription(data.answer)
                 );
-
             }
 
         } catch (error) {
-
-            console.error('WebRTC answer катасы:', error);
-
+            console.error("WebRTC answer катасы:", error);
         }
-
     });
 
 
-    // ICE байланыш маалыматтары
+    // ============================================
+    // 11. ICE БАЙЛАНЫШ МААЛЫМАТТАРЫ
+    // ============================================
 
-    socket.on('webrtc_ice_candidate', async function(data) {
-
+    socket.on("webrtc_ice_candidate", async function(data) {
         try {
-
             const pc = adminPeers[data.sender_sid];
 
             if (pc && data.candidate) {
-
                 await pc.addIceCandidate(
                     new RTCIceCandidate(data.candidate)
                 );
-
             }
 
         } catch (error) {
-
-            console.error('ICE катасы:', error);
-
+            console.error("ICE катасы:", error);
         }
-
     });
 
 
-    // ---------------- ШЕКТҮҮ АРАКЕТТЕР ----------------
+    // ============================================
+    // 12. ШЕКТҮҮ АРАКЕТТЕРДИ БАЙКОО
+    // ============================================
 
-    document.addEventListener('visibilitychange', function() {
+    document.addEventListener("visibilitychange", function() {
+        if (
+            document.hidden &&
+            !submitted &&
+            socket.connected
+        ) {
+            const now = Date.now();
 
-        if (document.hidden && !submitted) {
+            // Бир секунд ичинде кайталанган билдирүүлөрдү чектөө.
+            if (now - lastVisibilityAlert < 1000) return;
 
-            socket.emit('proctoring_alert', {
+            lastVisibilityAlert = now;
 
+            socket.emit("proctoring_alert", {
                 test_id: testId,
-
                 alert_type:
-                    'Окуучу тест учурунда башка өтмөккө өттү же барактан чыкты.'
-
+                    "Окуучу тест учурунда башка өтмөккө өттү же барактан чыкты."
             });
-
         }
-
     });
 
 
-    window.addEventListener('blur', function() {
-
+    window.addEventListener("blur", function() {
         if (!submitted) {
-
-            console.log('Тест терезеси фокустан чыкты.');
-
+            console.log("Тест терезеси фокустан чыкты.");
         }
-
     });
 
 
-    // ---------------- ТЕСТТИ ТАПШЫРУУ ----------------
+    // ============================================
+    // 13. НАТЫЙЖАНЫ КӨРСӨТҮҮ
+    // ============================================
+
+    function showResult(data, automatic) {
+        resultBox.replaceChildren();
+
+        const heading = document.createElement("h2");
+        heading.textContent = "Тест ийгиликтүү кабыл алынды!";
+
+        const correctText = document.createElement("p");
+        correctText.textContent =
+            "Туура жооптор: " +
+            data.correct +
+            " / " +
+            data.total;
+
+        const percentText = document.createElement("p");
+        percentText.textContent =
+            "Жыйынтык: " +
+            data.percent +
+            "%";
+
+        resultBox.appendChild(heading);
+        resultBox.appendChild(correctText);
+        resultBox.appendChild(percentText);
+
+        if (automatic) {
+            const automaticText = document.createElement("p");
+            automaticText.textContent =
+                "Убакыт бүткөндүктөн тест автоматтык тапшырылды.";
+
+            resultBox.appendChild(automaticText);
+        }
+
+        const backLink = document.createElement("a");
+        backLink.href = "/student";
+        backLink.className = "btn btn-primary";
+        backLink.textContent = "Окуучунун кабинетине кайтуу";
+
+        resultBox.appendChild(backLink);
+
+        resultBox.style.display = "block";
+    }
+
+
+    // ============================================
+    // 14. ТЕСТТИ СЕРВЕРГЕ ЖӨНӨТҮҮ
+    // ============================================
 
     async function submitTestAnswers(automatic = false) {
-
         if (submitted || submitting) return;
 
         submitting = true;
 
         submitBtn.disabled = true;
+        submitBtn.textContent = "Жөнөтүлүүдө...";
 
-        submitBtn.textContent = 'Жөнөтүлүүдө...';
-
-        errorMessage.className = 'message';
-        errorMessage.textContent = '';
+        errorMessage.className = "message";
+        errorMessage.textContent = "";
 
         saveAnswers();
 
         const answers = getAnswers();
 
         try {
-
             const response = await fetch(
                 `/student/test/${testId}/submit`,
                 {
-                    method: 'POST',
-
+                    method: "POST",
                     headers: {
-                        'Content-Type': 'application/json'
+                        "Content-Type": "application/json"
                     },
-
+                    credentials: "same-origin",
                     body: JSON.stringify({
                         answers: answers
                     })
                 }
             );
 
-            const data = await response.json();
+            let data;
 
-            if (!response.ok || data.status !== 'success') {
-
+            try {
+                data = await response.json();
+            } catch {
                 throw new Error(
-                    data.message || 'Тестти жөнөтүүдө ката чыкты.'
+                    "Серверден туура жооп келген жок. Кайра аракет кылыңыз."
                 );
-
             }
 
+            if (!response.ok || data.status !== "success") {
+                throw new Error(
+                    data.message || "Тестти жөнөтүүдө ката чыкты."
+                );
+            }
 
             submitted = true;
 
-            clearInterval(countdown);
-
-            localStorage.removeItem(answerStorageKey);
-
-            sessionStorage.removeItem(deadlineStorageKey);
-
-
-            const box = document.getElementById('resultBox');
-
-            box.style.display = 'block';
-
-            box.innerHTML = `
-                <h2>Тест ийгиликтүү кабыл алынды!</h2>
-
-                <p>
-                    Туура жооптор:
-                    <strong>${data.correct} / ${data.total}</strong>
-                </p>
-
-                <p>
-                    Жыйынтык:
-                    <strong>${data.percent}%</strong>
-                </p>
-
-                ${automatic
-                    ? '<p>Убакыт бүткөндүктөн тест автоматтык тапшырылды.</p>'
-                    : ''
-                }
-
-                <br>
-
-                <a href="/student" class="btn btn-primary">
-                    Окуучунун кабинетине кайтуу
-                </a>
-            `;
-
-
-            form.style.display = 'none';
-
-            document.getElementById('languageSelect').disabled = true;
-
-            submitBtn.textContent = 'Тест тапшырылды';
-
-
-            // Камераны токтотуу
-
-            if (localStream) {
-
-                localStream.getTracks().forEach(track => track.stop());
-
-                localStream = null;
-
+            if (countdown !== null) {
+                clearInterval(countdown);
             }
 
-        } catch (error) {
+            localStorage.removeItem(answerStorageKey);
+            sessionStorage.removeItem(deadlineStorageKey);
 
-            console.error('Тест жөнөтүү катасы:', error);
+            form.style.display = "none";
+
+            document.getElementById("languageSelect").disabled = true;
+
+            submitBtn.textContent = "Тест тапшырылды";
+
+            showResult(data, automatic);
+
+            // Камераны токтотуу.
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+            }
+
+            // Бардык WebRTC байланыштарын жабуу.
+            Object.values(adminPeers).forEach(pc => pc.close());
+
+        } catch (error) {
+            console.error("Тест жөнөтүү катасы:", error);
 
             submitting = false;
 
             submitBtn.disabled = false;
+            submitBtn.textContent = "Кайра жөнөтүү";
 
-            submitBtn.textContent = 'Кайра жөнөтүү';
-
-            errorMessage.className = 'message error';
-
+            errorMessage.className = "message error";
             errorMessage.textContent =
-                'Ката чыкты: ' + error.message +
-                ' Интернет байланышын текшерип, кайра аракет кылыңыз.';
-
+                "Ката чыкты: " +
+                error.message +
+                " Интернет байланышын текшерип, кайра аракет кылыңыз.";
         }
-
     }
 
 
-    form.addEventListener('submit', function(event) {
+    // ============================================
+    // 15. ТЕСТТИ ТАПШЫРУУ БАСА ТУРГАНДА
+    // ============================================
 
+    form.addEventListener("submit", function(event) {
         event.preventDefault();
 
-        if (submitted) return;
+        if (submitted || submitting) return;
 
         const confirmed = confirm(
-            'Тестти тапшырууну каалайсызбы?'
+            "Тестти тапшырууну каалайсызбы?"
         );
 
         if (confirmed) {
-
             submitTestAnswers(false);
-
         }
-
     });
 
 
-    // ---------------- БАРАКТАН ЧЫГУУ ----------------
+    // ============================================
+    // 16. БАРАКТАН ЧЫГУУ
+    // ============================================
 
-    window.addEventListener('beforeunload', function() {
-
+    window.addEventListener("beforeunload", function() {
         if (localStream) {
-
             localStream.getTracks().forEach(track => track.stop());
-
         }
 
         Object.values(adminPeers).forEach(pc => pc.close());
-
     });
-
 
 </script>
 

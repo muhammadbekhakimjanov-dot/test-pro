@@ -29,7 +29,7 @@ from models import (
     QuestionTranslation, TestResult,
     ProctoringAlert, TestAttempt
 )
-
+from file_import import file_import_bp
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get(
@@ -42,7 +42,11 @@ if database_url.startswith('postgres://'):
 
 app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
 db.init_app(app)
+
+# TESTPRO файлдан суроо импорттоо системасы
+app.register_blueprint(file_import_bp)
 
 socketio = SocketIO(
     app,

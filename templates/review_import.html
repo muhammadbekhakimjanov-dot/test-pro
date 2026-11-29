@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тест суроолорун текшерүү — TESTPRO</title>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #f1f5f9;
+            font-family: Arial, sans-serif;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 950px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #1d4ed8;
+        }
+
+        .question {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px #00000012;
+        }
+
+        label {
+            display: block;
+            margin-top: 12px;
+            font-weight: bold;
+        }
+
+        input, textarea, select {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 11px;
+            margin-top: 6px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            font-size: 15px;
+        }
+
+        textarea {
+            min-height: 75px;
+            resize: vertical;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 14px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .top {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <div class="top">
+        <h1>TESTPRO — Суроолорду текшерүү</h1>
+
+        <h3>Тест: {{ test.title }}</h3>
+
+        <p>Табылган суроолор: {{ questions|length }}</p>
+
+        <p>
+            Ар бир суроону текшерип, туура жоопту белгилеңиз.
+            Андан кийин сактаңыз.
+        </p>
+    </div>
+
+    <form method="POST"
+          action="{{ url_for('file_import.import_save', token=token) }}">
+
+        <input type="hidden" name="test_id" value="{{ test.id }}">
+
+        {% for q in questions %}
+        {% set i = loop.index0 %}
+
+        <div class="question">
+
+            <h3>{{ loop.index }}-суроо</h3>
+
+            <label>Суроонун тексти</label>
+            <textarea name="text_{{ i }}" required>{{ form_values.get('text_' ~ i, q.text) if form_values else q.text }}</textarea>
+
+            <label>A) Жооп</label>
+            <input name="a_{{ i }}" required
+                   value="{{ form_values.get('a_' ~ i, q.a) if form_values else q.a }}">
+
+            <label>B) Жооп</label>
+            <input name="b_{{ i }}" required
+                   value="{{ form_values.get('b_' ~ i, q.b) if form_values else q.b }}">
+
+            <label>C) Жооп</label>
+            <input name="c_{{ i }}" required
+                   value="{{ form_values.get('c_' ~ i, q.c) if form_values else q.c }}">
+
+            <label>D) Жооп</label>
+            <input name="d_{{ i }}" required
+                   value="{{ form_values.get('d_' ~ i, q.d) if form_values else q.d }}">
+
+            <label>Туура жоопту тандаңыз</label>
+
+            <select name="correct_{{ i }}" required>
+                <option value="">Туура жоопту тандаңыз</option>
+
+                {% for answer in ['A', 'B', 'C', 'D'] %}
+                <option value="{{ answer }}"
+                    {% if form_values and form_values.get('correct_' ~ i) == answer %}
+                        selected
+                    {% elif not form_values and q.correct == answer %}
+                        selected
+                    {% endif %}>
+                    {{ answer }}
+                </option>
+                {% endfor %}
+            </select>
+
+        </div>
+        {% endfor %}
+
+        <button type="submit">
+            Бардык суроолорду сактоо
+        </button>
+
+    </form>
+
+</div>
+</body>
+</html>

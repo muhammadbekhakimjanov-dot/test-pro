@@ -1,4 +1,3 @@
-
 import os
 import io
 import socket
@@ -274,7 +273,6 @@ def delete_user(user_id):
         flash('Өз аккаунтуңузду өчүрө албайсыз!', 'warning')
         return redirect(url_for('control_dashboard'))
 
-    # Delete dependent records before deleting the user.
     TestAttempt.query.filter_by(student_id=user.id).delete(
         synchronize_session=False
     )
@@ -338,7 +336,6 @@ def create_test():
     return redirect(url_for('control_dashboard'))
 
 
-# This endpoint is used by unified_dashboard.html.
 @app.route(
     '/control/test/update_questions_count/<int:test_id>',
     methods=['POST']
@@ -499,10 +496,10 @@ def translate_text(text_value, language):
         target=language
     ).translate(text_value)
 
-    if language == 'uz':
+    if language == 'uz' and translated:
         translated = cyrtranslit.to_cyrillic(translated, 'uz')
 
-    return translated
+    return translated or ''
 
 
 @app.route('/control/test/<int:test_id>/translate', methods=['POST'])
@@ -511,24 +508,14 @@ def translate_text(text_value, language):
 def translate_test(test_id):
     test = db.get_or_404(Test, test_id)
 
-    if not can_manage_test(test):
-        return jsonify({
-            'status': 'error',
-            'message': 'Бул тестти которууга уруксатыңыз жок!'
-        }), 403
-
-    language = request.form.get('language') or ''
+    language = (request.form.get('language') or '').strip().lower()
     if language not in ('uz', 'ar'):
-        return jsonify({
-            'status': 'error',
-            'message': 'Тил туура эмес тандалды.'
-        }), 400
+        flash('Тил туура эмес тандалды.', 'danger')
+        return redirect(url_for('control_dashboard'))
 
     if not test.questions:
-        return jsonify({
-            'status': 'error',
-            'message': 'Тестте суроолор жок.'
-        }), 400
+        flash('Тестте суроолор жок.', 'warning')
+        return redirect(url_for('control_dashboard'))
 
     translated_count = 0
     fields = ('text', 'option_a', 'option_b', 'option_c', 'option_d')
@@ -553,7 +540,6 @@ def translate_test(test_id):
                 original_text = getattr(q, field, '') or ''
                 existing_text = getattr(translation, field, '') or ''
 
-                # Бош талааны которбойбуз жана даяр котормону сактайбыз.
                 if not original_text.strip() or existing_text.strip():
                     continue
 
@@ -561,30 +547,28 @@ def translate_test(test_id):
                 setattr(translation, field, translated_text)
                 changed = True
 
-            # Ар бир суроонун котормосун өзүнчө сактайбыз.
             if changed:
                 db.session.commit()
                 translated_count += 1
 
         language_name = 'Өзбекче (кирилл)' if language == 'uz' else 'Арабча'
-        return jsonify({
-            'status': 'success',
-            'message': (
-                f'{translated_count} суроо {language_name} тилине которулду!'
-            )
-        })
+        flash(
+            f'{translated_count} суроо {language_name} тилине которулду!',
+            'success'
+        )
+        return redirect(url_for('control_dashboard'))
 
     except Exception:
         db.session.rollback()
         app.logger.exception('TRANSLATION ERROR')
-        return jsonify({
-            'status': 'error',
-            'message': (
-                'Которуу убактылуу токтоду. '
-                f'{translated_count} суроо ийгиликтүү сакталды. '
-                'Бир аз убакыттан кийин кайра басыңыз.'
-            )
-        }), 500
+        flash(
+            f'Которуу убактылуу токтоду. {translated_count} суроо сакталды. '
+            'Кайра басып көрүңүз.',
+            'warning'
+        )
+        return redirect(url_for('control_dashboard'))
+
+
 # ---------------- ALERTS ----------------
 
 @app.route('/control/alert/review/<int:alert_id>', methods=['POST'])
@@ -630,11 +614,10 @@ def take_test(test_id):
         flash('Бул тест учурда активдүү эмес.', 'warning')
         return redirect(url_for('student_dashboard'))
 
-    language = request.args.get('lang', 'ky')
+    language = (request.args.get('lang') or 'ky').strip().lower()
     if language not in ('ky', 'uz', 'ar'):
         language = 'ky'
 
-    # Reuse the student's unfinished attempt; never randomize on refresh.
     attempt = TestAttempt.query.filter_by(
         student_id=current_user.id,
         test_id=test.id,
@@ -681,7 +664,6 @@ def take_test(test_id):
         ).all()
     }
 
-    # Preserve the originally assigned order.
     selected_questions = [
         questions_by_id[qid]
         for qid in selected_ids
@@ -698,7 +680,7 @@ def take_test(test_id):
     localized_questions = []
     for q in selected_questions:
         translation = None
-        if language != 'ky':
+        if language in ('uz', 'ar'):
             translation = QuestionTranslation.query.filter_by(
                 question_id=q.id,
                 language=language
@@ -792,7 +774,6 @@ def submit_test(test_id):
     wrong_count = total - correct_count
     score_percent = round((correct_count / total) * 100, 1) if total else 0
 
-    # Mark attempt submitted and save its result in one transaction.
     attempt.is_submitted = True
     attempt.submitted_at = datetime.utcnow()
 
@@ -1026,7 +1007,6 @@ def handle_proctoring_alert(data):
     except (ValueError, TypeError):
         return
 
-    # Only accept alerts for an existing attempt belonging to this student.
     attempt = TestAttempt.query.filter_by(
         student_id=current_user.id,
         test_id=test_id
@@ -1077,4 +1057,3 @@ if __name__ == '__main__':
         port=port,
         debug=False
     )
-

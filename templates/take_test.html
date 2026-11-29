@@ -1,8 +1,8 @@
-
 <!DOCTYPE html>
-<html lang="{{ language }}" dir="{{ text_direction }}">
+<html lang="{{ language }}" dir="{{ text_direction }}" translate="no">
 <head>
     <meta charset="UTF-8">
+    <meta name="google" content="notranslate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ test.title }} — TESTPRO</title>
 
@@ -394,10 +394,6 @@
 
 
 <script>
-    // ============================================
-    // 1. НЕГИЗГИ МААЛЫМАТ
-    // ============================================
-
     const socket = io();
 
     const testId = {{ test.id | tojson }};
@@ -435,11 +431,6 @@
     const answerStorageKey = `testpro_answers_${testId}`;
     const deadlineStorageKey = `testpro_deadline_${testId}`;
 
-
-    // ============================================
-    // 2. ЖООПТОРДУ ОКУУ
-    // ============================================
-
     function getAnswers() {
         const answers = {};
 
@@ -456,11 +447,6 @@
         return answers;
     }
 
-
-    // ============================================
-    // 3. ЖООПТОРДУ САКТОО
-    // ============================================
-
     function saveAnswers() {
         if (submitted) return;
 
@@ -475,11 +461,6 @@
             console.error("Жоопторду сактоо катасы:", error);
         }
     }
-
-
-    // ============================================
-    // 4. САКТАЛГАН ЖООПТОРДУ КАЙРА КАЛЫБЫНА КЕЛТИРҮҮ
-    // ============================================
 
     function restoreAnswers() {
         try {
@@ -513,13 +494,7 @@
     }
 
     form.addEventListener("change", saveAnswers);
-
     restoreAnswers();
-
-
-    // ============================================
-    // 5. ТИЛ АЛМАШТЫРУУ
-    // ============================================
 
     document.getElementById("languageSelect").addEventListener(
         "change",
@@ -537,19 +512,11 @@
         }
     );
 
-
-    // ============================================
-    // 6. ТАЙМЕР
-    // ============================================
-
     const durationSeconds = {{ test.duration_minutes | int }} * 60;
 
     let deadline = Number(
         sessionStorage.getItem(deadlineStorageKey)
     );
-
-    // Таймер биринчи жолу гана башталат.
-    // Мөөнөт бүтүп калса, кайрадан жаңы убакыт берилбейт.
 
     if (!Number.isFinite(deadline) || deadline <= 0) {
         deadline = Date.now() + durationSeconds * 1000;
@@ -559,7 +526,6 @@
             String(deadline)
         );
     }
-
 
     function updateTimer() {
         if (submitted) return;
@@ -592,13 +558,7 @@
     }
 
     updateTimer();
-
     countdown = setInterval(updateTimer, 1000);
-
-
-    // ============================================
-    // 7. КАМЕРАНЫ КҮЙГҮЗҮҮ
-    // ============================================
 
     async function initCameraAndStream() {
         const statusEl = document.getElementById("camStatus");
@@ -638,7 +598,6 @@
 
             button.textContent = "Камера күйүп турат";
 
-            // Серверге окуучунун камерасы даяр экенин билдирүү.
             if (socket.connected) {
                 socket.emit("student_stream_ready", {
                     test_id: testId,
@@ -662,15 +621,9 @@
         initCameraAndStream
     );
 
-
-    // ============================================
-    // 8. SOCKET БАЙЛАНЫШЫ
-    // ============================================
-
     socket.on("connect", function() {
         console.log("TESTPRO серверине байланыш түзүлдү.");
 
-        // Камера мурда күйгүзүлгөн болсо, серверге кайра билдирүү.
         if (localStream) {
             socket.emit("student_stream_ready", {
                 test_id: testId,
@@ -679,15 +632,9 @@
         }
     });
 
-
     socket.on("connect_error", function(error) {
         console.error("Socket байланышы:", error.message);
     });
-
-
-    // ============================================
-    // 9. АДМИНИСТРАТОР ТҮЗ ЭФИР СУРАГАНДА
-    // ============================================
 
     socket.on("admin_requests_stream", async function(data) {
         try {
@@ -747,11 +694,6 @@
         }
     });
 
-
-    // ============================================
-    // 10. АДМИНИСТРАТОРДУН ЖООБУ
-    // ============================================
-
     socket.on("webrtc_answer", async function(data) {
         try {
             const pc = adminPeers[data.sender_sid];
@@ -766,11 +708,6 @@
             console.error("WebRTC answer катасы:", error);
         }
     });
-
-
-    // ============================================
-    // 11. ICE БАЙЛАНЫШ МААЛЫМАТТАРЫ
-    // ============================================
 
     socket.on("webrtc_ice_candidate", async function(data) {
         try {
@@ -787,11 +724,6 @@
         }
     });
 
-
-    // ============================================
-    // 12. ШЕКТҮҮ АРАКЕТТЕРДИ БАЙКОО
-    // ============================================
-
     document.addEventListener("visibilitychange", function() {
         if (
             document.hidden &&
@@ -800,7 +732,6 @@
         ) {
             const now = Date.now();
 
-            // Бир секунд ичинде кайталанган билдирүүлөрдү чектөө.
             if (now - lastVisibilityAlert < 1000) return;
 
             lastVisibilityAlert = now;
@@ -813,17 +744,11 @@
         }
     });
 
-
     window.addEventListener("blur", function() {
         if (!submitted) {
             console.log("Тест терезеси фокустан чыкты.");
         }
     });
-
-
-    // ============================================
-    // 13. НАТЫЙЖАНЫ КӨРСӨТҮҮ
-    // ============================================
 
     function showResult(data, automatic) {
         resultBox.replaceChildren();
@@ -865,11 +790,6 @@
 
         resultBox.style.display = "block";
     }
-
-
-    // ============================================
-    // 14. ТЕСТТИ СЕРВЕРГЕ ЖӨНӨТҮҮ
-    // ============================================
 
     async function submitTestAnswers(automatic = false) {
         if (submitted || submitting) return;
@@ -934,13 +854,11 @@
 
             showResult(data, automatic);
 
-            // Камераны токтотуу.
             if (localStream) {
                 localStream.getTracks().forEach(track => track.stop());
                 localStream = null;
             }
 
-            // Бардык WebRTC байланыштарын жабуу.
             Object.values(adminPeers).forEach(pc => pc.close());
 
         } catch (error) {
@@ -959,11 +877,6 @@
         }
     }
 
-
-    // ============================================
-    // 15. ТЕСТТИ ТАПШЫРУУ БАСА ТУРГАНДА
-    // ============================================
-
     form.addEventListener("submit", function(event) {
         event.preventDefault();
 
@@ -978,11 +891,6 @@
         }
     });
 
-
-    // ============================================
-    // 16. БАРАКТАН ЧЫГУУ
-    // ============================================
-
     window.addEventListener("beforeunload", function() {
         if (localStream) {
             localStream.getTracks().forEach(track => track.stop());
@@ -990,7 +898,6 @@
 
         Object.values(adminPeers).forEach(pc => pc.close());
     });
-
 </script>
 
 </body>

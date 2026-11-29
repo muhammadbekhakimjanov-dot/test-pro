@@ -1,8 +1,8 @@
-
 <!DOCTYPE html>
-<html lang="ky">
+<html lang="ky" translate="no">
 <head>
     <meta charset="UTF-8">
+    <meta name="google" content="notranslate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TESTPRO — Башкаруу панели</title>
 
@@ -376,8 +376,6 @@
 
 <div class="container">
 
-    <!-- ЖОГОРКУ ПАНЕЛЬ -->
-
     <div class="topbar">
         <div>
             <h1>TESTPRO — Башкаруу панели</h1>
@@ -412,9 +410,6 @@
         </div>
     </div>
 
-
-    <!-- БИЛДИРҮҮЛӨР -->
-
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
             <div class="flash-list">
@@ -427,11 +422,7 @@
         {% endif %}
     {% endwith %}
 
-
-    <!-- СТАТИСТИКА -->
-
     <div class="stats-grid">
-
         <div class="stat-card">
             <div class="stat-label">Окуучулар</div>
             <div class="stat-val">{{ stats.students_count }}</div>
@@ -456,14 +447,9 @@
             <div class="stat-label">Орточо балл</div>
             <div class="stat-val">{{ stats.avg_score }}%</div>
         </div>
-
     </div>
 
-
-    <!-- КАМЕРА -->
-
     <div class="card">
-
         <h2>Окуучулардын жандуу камерасы</h2>
 
         <p class="sub section-note">
@@ -476,18 +462,10 @@
                 Азырынча активдүү камера агымы жок.
             </div>
         </div>
-
     </div>
 
-
-    <!-- ТЕСТ ТҮЗҮҮ ЖАНА СУРОО КОШУУ -->
-
     <div class="grid-2">
-
-        <!-- ЖАҢЫ ТЕСТ -->
-
         <div class="card">
-
             <h2>1. Жаңы тест түзүү</h2>
 
             <div class="hint">
@@ -497,7 +475,6 @@
             </div>
 
             <form method="POST" action="{{ url_for('create_test') }}">
-
                 <div class="form-row">
                     <label for="test_title">Тесттин аталышы</label>
                     <input
@@ -549,22 +526,14 @@
                 <button type="submit" class="btn btn-primary">
                     Тестти түзүү
                 </button>
-
             </form>
-
         </div>
 
-
-        <!-- СУРОО КОШУУ -->
-
         <div class="card">
-
             <h2>2. Тестке суроо кошуу</h2>
 
             {% if tests %}
-
                 <form method="POST" action="{{ url_for('add_question') }}">
-
                     <div class="form-row">
                         <label for="q_test_id">Тестти тандаңыз</label>
 
@@ -589,7 +558,6 @@
                     </div>
 
                     <div class="form-grid-2">
-
                         <div class="form-row">
                             <label for="option_a">A варианты</label>
                             <input id="option_a" type="text" name="option_a" required>
@@ -609,7 +577,6 @@
                             <label for="option_d">D варианты</label>
                             <input id="option_d" type="text" name="option_d" required>
                         </div>
-
                     </div>
 
                     <div class="form-row">
@@ -626,26 +593,16 @@
                     <button type="submit" class="btn btn-success">
                         Суроону кошуу
                     </button>
-
                 </form>
-
             {% else %}
-
                 <p class="sub">
                     Алгач жаңы тест түзүңүз.
                 </p>
-
             {% endif %}
-
         </div>
-
     </div>
 
-
-    <!-- ФАЙЛДАН СУРООЛОРДУ ИМПОРТТОО -->
-
     <div class="card">
-
         <h2>3. Файлдан суроолорду жүктөө</h2>
 
         <div class="hint">
@@ -656,14 +613,12 @@
         </div>
 
         {% if tests %}
-
             <form
                 method="POST"
                 action="{{ url_for('file_import.import_preview') }}"
                 enctype="multipart/form-data">
 
                 <div class="form-row">
-
                     <label for="import_test_id">
                         Суроолор кошула турган тестти тандаңыз
                     </label>
@@ -676,25 +631,18 @@
                         <option value="">Тестти тандаңыз</option>
 
                         {% for t in tests %}
-
                             {% if current_user.role == 'admin'
                                   or t.teacher_id == current_user.id %}
-
                                 <option value="{{ t.id }}">
                                     {{ t.title }}
                                     ({{ t.questions|length }} суроо)
                                 </option>
-
                             {% endif %}
-
                         {% endfor %}
-
                     </select>
-
                 </div>
 
                 <div class="form-row">
-
                     <label for="import_file">
                         Суроолор жазылган файлды тандаңыз
                     </label>
@@ -710,30 +658,20 @@
                         Форматтар: PDF, DOCX, XLSX, TXT, CSV.
                         Максималдуу көлөм: 20 MB.
                     </small>
-
                 </div>
 
                 <button type="submit" class="btn btn-success">
                     Файлды окуу жана суроолорду текшерүү
                 </button>
-
             </form>
-
         {% else %}
-
             <p class="sub">
                 Алгач жаңы тест түзүңүз.
             </p>
-
         {% endif %}
-
     </div>
 
-
-    <!-- ТЕСТТЕРДИ БАШКАРУУ -->
-
     <div class="card">
-
         <h2>4. Түзүлгөн тесттер жана башкаруу</h2>
 
         <p class="sub section-note">
@@ -741,9 +679,7 @@
         </p>
 
         <div class="table-wrap">
-
             <table>
-
                 <thead>
                     <tr>
                         <th>Тесттин аталышы</th>
@@ -757,11 +693,8 @@
                 </thead>
 
                 <tbody>
-
                     {% for t in tests %}
-
                         <tr>
-
                             <td>
                                 <strong>{{ t.title }}</strong>
                                 <div class="sub">{{ t.description }}</div>
@@ -788,7 +721,6 @@
                                     <button type="submit" class="btn btn-primary btn-sm">
                                         Сактоо
                                     </button>
-
                                 </form>
                             </td>
 
@@ -809,7 +741,6 @@
                                     <button type="submit" class="btn btn-outline btn-sm">
                                         Сактоо
                                     </button>
-
                                 </form>
                             </td>
 
@@ -823,7 +754,6 @@
 
                             <td>
                                 <div class="inline-actions">
-
                                     <form
                                         method="POST"
                                         action="{{ url_for('toggle_test', test_id=t.id) }}">
@@ -831,11 +761,9 @@
                                         <button type="submit" class="btn btn-warning btn-sm">
                                             {{ "Өчүрүү" if t.is_published else "Жарыялоо" }}
                                         </button>
-
                                     </form>
 
                                     {% if current_user.role == 'admin' %}
-
                                         <form
                                             method="POST"
                                             action="{{ url_for('delete_test', test_id=t.id) }}"
@@ -844,17 +772,13 @@
                                             <button type="submit" class="btn btn-danger btn-sm">
                                                 Жок кылуу
                                             </button>
-
                                         </form>
-
                                     {% endif %}
-
                                 </div>
                             </td>
 
                             <td>
                                 <div class="translation-actions">
-
                                     <form
                                         method="POST"
                                         action="{{ url_for('translate_test', test_id=t.id) }}"
@@ -865,7 +789,6 @@
                                         <button type="submit" class="btn btn-primary btn-sm">
                                             🇺🇿 Өзбекче
                                         </button>
-
                                     </form>
 
                                     <form
@@ -878,43 +801,27 @@
                                         <button type="submit" class="btn btn-success btn-sm">
                                             🇸🇦 Арабча
                                         </button>
-
                                     </form>
-
                                 </div>
                             </td>
-
                         </tr>
-
                     {% else %}
-
                         <tr>
                             <td colspan="7" class="sub">
                                 Азырынча тест түзүлө элек.
                             </td>
                         </tr>
-
                     {% endfor %}
-
                 </tbody>
-
             </table>
-
         </div>
-
     </div>
 
-
-    <!-- КОЛДОНУУЧУ КОШУУ ЖАНА ОКУУЧУЛАР -->
-
     <div class="grid-2">
-
         <div class="card">
-
             <h2>5. Колдонуучу кошуу</h2>
 
             <form method="POST" action="{{ url_for('add_user') }}">
-
                 <div class="form-row">
                     <label for="full_name">Аты-жөнү</label>
                     <input
@@ -926,7 +833,6 @@
                 </div>
 
                 <div class="form-grid-2">
-
                     <div class="form-row">
                         <label for="username">Логин</label>
                         <input
@@ -944,7 +850,6 @@
                             name="password"
                             required>
                     </div>
-
                 </div>
 
                 <div class="form-row">
@@ -963,22 +868,14 @@
                 <button type="submit" class="btn btn-primary">
                     Колдонуучуну кошуу
                 </button>
-
             </form>
-
         </div>
 
-
-        <!-- ОКУУЧУЛАР -->
-
         <div class="card">
-
             <h2>6. Катталган окуучулар ({{ students|length }})</h2>
 
             <div class="table-wrap">
-
                 <table>
-
                     <thead>
                         <tr>
                             <th>Аты-жөнү</th>
@@ -988,16 +885,13 @@
                     </thead>
 
                     <tbody>
-
                         {% for s in students %}
-
                             <tr>
                                 <td>{{ s.full_name }}</td>
                                 <td><code>{{ s.username }}</code></td>
 
                                 <td>
                                     {% if current_user.role == 'admin' %}
-
                                         <form
                                             method="POST"
                                             action="{{ url_for('delete_user', user_id=s.id) }}"
@@ -1006,50 +900,31 @@
                                             <button type="submit" class="btn btn-danger btn-sm">
                                                 Өчүрүү
                                             </button>
-
                                         </form>
-
                                     {% else %}
                                         —
                                     {% endif %}
                                 </td>
                             </tr>
-
                         {% else %}
-
                             <tr>
                                 <td colspan="3" class="sub">
                                     Окуучулар жок.
                                 </td>
                             </tr>
-
                         {% endfor %}
-
                     </tbody>
-
                 </table>
-
             </div>
-
         </div>
-
     </div>
 
-
-    <!-- ПРОКТОРИНГ ЖАНА ЖЫЙЫНТЫКТАР -->
-
     <div class="grid-2">
-
-        <!-- ПРОКТОРИНГ -->
-
         <div class="card">
-
             <h2>7. Прокторинг эскертүүлөрү</h2>
 
             <div class="table-wrap">
-
                 <table>
-
                     <thead>
                         <tr>
                             <th>Окуучу</th>
@@ -1059,9 +934,7 @@
                     </thead>
 
                     <tbody>
-
                         {% for a in alerts %}
-
                             <tr>
                                 <td>
                                     {{ a.student.full_name if a.student else a.student_id }}
@@ -1077,36 +950,23 @@
                                     {% endif %}
                                 </td>
                             </tr>
-
                         {% else %}
-
                             <tr>
                                 <td colspan="3" class="sub">
                                     Азырынча эскертүүлөр жок.
                                 </td>
                             </tr>
-
                         {% endfor %}
-
                     </tbody>
-
                 </table>
-
             </div>
-
         </div>
 
-
-        <!-- ЖЫЙЫНТЫКТАР -->
-
         <div class="card">
-
             <h2>8. Тест жыйынтыктары</h2>
 
             <div class="table-wrap">
-
                 <table>
-
                     <thead>
                         <tr>
                             <th>Окуучу</th>
@@ -1116,9 +976,7 @@
                     </thead>
 
                     <tbody>
-
                         {% for r in results %}
-
                             <tr>
                                 <td>
                                     {{ r.student.full_name if r.student else r.student_id }}
@@ -1133,379 +991,162 @@
                                     ({{ r.correct_count }}/{{ r.total_questions }})
                                 </td>
                             </tr>
-
                         {% else %}
-
                             <tr>
                                 <td colspan="3" class="sub">
-                                    Азырынча жыйынтык жок.
+                                    Азырынча жыйынтыктар жок.
                                 </td>
                             </tr>
-
                         {% endfor %}
-
                     </tbody>
-
                 </table>
-
             </div>
-
         </div>
-
     </div>
 
 </div>
 
-
-<!-- КАМЕРА ЖАНА WEBRTC -->
-
 <script>
-
-    // SOCKET.IO БАЙЛАНЫШЫ
-
     const socket = io();
+    const streamsContainer = document.getElementById("streamsContainer");
+    const noStreamsMsg = document.getElementById("noStreamsMsg");
+
+    const rtcConfig = {
+        iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+    };
 
     const peerConnections = {};
 
-    const rtcConfig = {
-        iceServers: [
-            {
-                urls: "stun:stun.l.google.com:19302"
-            }
-        ]
-    };
-
-
-    // АДМИН БӨЛМӨСҮНӨ КОШУЛУУ
-
-    socket.on("connect", function() {
-        console.log("Администратор серверге кошулду.");
-        socket.emit("join_admin_room");
-    });
-
-
-    socket.on("connect_error", function(error) {
-        console.error("Socket байланышынын катасы:", error.message);
-    });
-
-
-    // ОКУУЧУНУН КАМЕРА КАРТАСЫН ТҮЗҮҮ
-
-    function renderStudentCard(sid, studentName, testTitle) {
-
-        const noMsg = document.getElementById("noStreamsMsg");
-
-        if (noMsg) {
-            noMsg.remove();
+    function hideNoStreamsMsg() {
+        if (noStreamsMsg) {
+            noStreamsMsg.style.display = "none";
         }
+    }
 
-        let box = document.getElementById("stream-" + sid);
+    function createStreamBox(sid, studentName, testTitle) {
+        hideNoStreamsMsg();
 
-        if (box) {
-            return;
-        }
+        let box = document.getElementById(`stream_${sid}`);
+        if (box) return box;
 
         box = document.createElement("div");
         box.className = "stream-box";
-        box.id = "stream-" + sid;
+        box.id = `stream_${sid}`;
 
-        const name = document.createElement("strong");
-        name.textContent = studentName || "Окуучу";
+        const titleEl = document.createElement("strong");
+        titleEl.textContent = studentName || "Окуучу";
 
-        const title = document.createElement("div");
-        title.className = "sub";
-        title.textContent = testTitle || "Тест учурунда";
+        const testEl = document.createElement("div");
+        testEl.className = "sub";
+        testEl.textContent = testTitle ? `Тест: ${testTitle}` : "";
 
-        const status = document.createElement("div");
-        status.className = "stream-status";
-        status.id = "status-" + sid;
-        status.textContent = "Камерага туташуу күтүлүүдө...";
-
-        const actions = document.createElement("div");
-        actions.className = "inline-actions";
-        actions.style.marginTop = "8px";
-
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "btn btn-primary btn-sm";
-        button.textContent = "Камерага улануу";
-
-        button.addEventListener("click", function() {
-            connectToStudent(sid);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-primary btn-sm";
+        btn.style.marginTop = "8px";
+        btn.textContent = "Камерага улануу";
+        btn.addEventListener("click", function() {
+            socket.emit("request_stream", { student_sid: sid });
         });
 
         const video = document.createElement("video");
-        video.id = "video-" + sid;
+        video.id = `video_${sid}`;
         video.autoplay = true;
         video.playsInline = true;
-        video.muted = true;
 
-        actions.appendChild(button);
+        const statusEl = document.createElement("div");
+        statusEl.className = "stream-status";
+        statusEl.id = `status_${sid}`;
+        statusEl.textContent = "Күтүүдө...";
 
-        box.appendChild(name);
-        box.appendChild(title);
-        box.appendChild(status);
-        box.appendChild(actions);
+        box.appendChild(titleEl);
+        box.appendChild(testEl);
+        box.appendChild(btn);
         box.appendChild(video);
+        box.appendChild(statusEl);
 
-        document.getElementById("streamsContainer").appendChild(box);
+        streamsContainer.appendChild(box);
+        return box;
     }
 
-
-    // ОКУУЧУНУН КАМЕРАСЫН АЧУУ
-
-    function connectToStudent(studentSid) {
-
-        if (!studentSid) {
-            console.error("Окуучунун SID маалыматы жок.");
-            return;
-        }
-
-        const status = document.getElementById(
-            "status-" + studentSid
-        );
-
-        if (status) {
-            status.textContent = "Камерага туташып жатат...";
-        }
-
-        socket.emit("request_stream", {
-            student_sid: studentSid
-        });
-    }
-
-
-    // АКТИВДҮҮ ОКУУЧУЛАРДЫ АЛУУ
-
-    socket.on("active_students_list", function(streams) {
-
-        Object.entries(streams || {}).forEach(function([sid, info]) {
-
-            renderStudentCard(
-                sid,
-                info.student_name,
-                info.test_title
-            );
-
-        });
-
-    });
-
-
-    // ЖАҢЫ ОКУУЧУ КАМЕРА КҮЙГҮЗГӨНДӨ
-
-    socket.on("new_student_stream", function(data) {
-
-        if (!data || !data.sid) return;
-
-        renderStudentCard(
-            data.sid,
-            data.student_name,
-            data.test_title
-        );
-
-    });
-
-
-    // ОКУУЧУ КАМЕРАНЫ ӨЧҮРГӨНДӨ
-
-    function removeStudentCard(sid) {
-
-        const box = document.getElementById("stream-" + sid);
-
-        if (box) {
-            box.remove();
-        }
-
+    function removeStreamBox(sid) {
         if (peerConnections[sid]) {
             peerConnections[sid].close();
             delete peerConnections[sid];
         }
-
-        const container = document.getElementById("streamsContainer");
-
-        if (container && container.children.length === 0) {
-
-            const message = document.createElement("div");
-
-            message.className = "sub";
-            message.id = "noStreamsMsg";
-            message.textContent =
-                "Азырынча активдүү камера агымы жок.";
-
-            container.appendChild(message);
+        const box = document.getElementById(`stream_${sid}`);
+        if (box) {
+            box.remove();
         }
     }
 
-
-    socket.on("student_stream_disconnected", function(data) {
-
-        if (data && data.sid) {
-            removeStudentCard(data.sid);
-        }
-
+    socket.on("connect", function() {
+        socket.emit("join_admin_room");
     });
 
+    socket.on("active_students_list", function(streams) {
+        Object.entries(streams || {}).forEach(([sid, info]) => {
+            createStreamBox(sid, info.student_name, info.test_title);
+        });
+    });
 
-    // ОКУУЧУДАН WEBRTC OFFER КЕЛГЕНДЕ
+    socket.on("new_student_stream", function(data) {
+        createStreamBox(data.sid, data.student_name, data.test_title);
+    });
 
     socket.on("webrtc_offer", async function(data) {
-
         const senderSid = data.sender_sid;
+        if (!senderSid || !data.offer) return;
 
-        if (!senderSid || !data.offer) {
-            console.error("WebRTC offer маалыматы толук эмес.");
-            return;
-        }
-
-        renderStudentCard(
-            senderSid,
-            data.student_name,
-            "Түз эфир"
-        );
+        createStreamBox(senderSid, data.student_name, "");
 
         if (peerConnections[senderSid]) {
             peerConnections[senderSid].close();
         }
 
         const pc = new RTCPeerConnection(rtcConfig);
-
         peerConnections[senderSid] = pc;
 
         pc.ontrack = function(event) {
-
-            const videoEl = document.getElementById(
-                "video-" + senderSid
-            );
-
-            if (
-                videoEl &&
-                event.streams &&
-                event.streams[0]
-            ) {
-                videoEl.srcObject = event.streams[0];
-
-                const status = document.getElementById(
-                    "status-" + senderSid
-                );
-
-                if (status) {
-                    status.textContent = "Камера түз эфирде иштеп жатат.";
-                }
-
-                videoEl.play().catch(function(error) {
-                    console.warn("Видеону ойнотуу:", error);
-                });
+            const video = document.getElementById(`video_${senderSid}`);
+            if (video && event.streams && event.streams[0]) {
+                video.srcObject = event.streams[0];
             }
-
+            const statusEl = document.getElementById(`status_${senderSid}`);
+            if (statusEl) {
+                statusEl.textContent = "Түз эфир кошулду";
+            }
         };
 
-
-        // ICE МААЛЫМАТТАРЫН ЖӨНӨТҮҮ
-
         pc.onicecandidate = function(event) {
-
             if (event.candidate) {
-
                 socket.emit("webrtc_ice_candidate", {
                     target_sid: senderSid,
                     candidate: event.candidate
                 });
-
             }
-
         };
 
+        await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
 
-        pc.onconnectionstatechange = function() {
-
-            console.log(
-                "Окуучу камерасынын абалы:",
-                pc.connectionState
-            );
-
-            const status = document.getElementById(
-                "status-" + senderSid
-            );
-
-            if (status) {
-
-                if (pc.connectionState === "connected") {
-                    status.textContent = "Камера туташты.";
-                }
-
-                if (
-                    pc.connectionState === "failed" ||
-                    pc.connectionState === "disconnected"
-                ) {
-                    status.textContent =
-                        "Камера байланышы үзүлдү же туташпай жатат.";
-                }
-
-            }
-
-        };
-
-
-        try {
-
-            await pc.setRemoteDescription(
-                new RTCSessionDescription(data.offer)
-            );
-
-            const answer = await pc.createAnswer();
-
-            await pc.setLocalDescription(answer);
-
-            socket.emit("webrtc_answer", {
-                target_sid: senderSid,
-                answer: pc.localDescription
-            });
-
-        } catch (error) {
-
-            console.error("WebRTC offer катасы:", error);
-
-        }
-
+        socket.emit("webrtc_answer", {
+            target_sid: senderSid,
+            answer: pc.localDescription
+        });
     });
-
-
-    // ICE CANDIDATE КАБЫЛ АЛУУ
 
     socket.on("webrtc_ice_candidate", async function(data) {
-
         const pc = peerConnections[data.sender_sid];
-
         if (pc && data.candidate) {
-
-            try {
-
-                await pc.addIceCandidate(
-                    new RTCIceCandidate(data.candidate)
-                );
-
-            } catch (error) {
-
-                console.error("ICE candidate катасы:", error);
-
-            }
-
+            await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
         }
-
     });
 
-
-    // БАРАКТАН ЧЫККАНДА БАЙЛАНЫШТАРДЫ ЖАБУУ
-
-    window.addEventListener("beforeunload", function() {
-
-        Object.values(peerConnections).forEach(function(pc) {
-            pc.close();
-        });
-
+    socket.on("student_stream_disconnected", function(data) {
+        removeStreamBox(data.sid);
     });
-
 </script>
 
 </body>

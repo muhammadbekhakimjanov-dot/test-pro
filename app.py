@@ -1,6 +1,5 @@
-from pathlib import Path
 
-code = r'''import os
+import os
 import io
 import socket
 import random
@@ -1058,8 +1057,4 @@ if __name__ == '__main__':
         port=port,
         debug=False
     )
-'''
 
-path = Path("/mnt/data/app.py")
-path.write_text(code, encoding="utf-8")
-print(f"Даяр файл түзүлдү: {path.name} ({len(code.splitlines())} сап)")

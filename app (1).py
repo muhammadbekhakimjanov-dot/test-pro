@@ -530,6 +530,9 @@ def translate_test(test_id):
             'message': 'Тестте суроолор жок.'
         }), 400
 
+    translated_count = 0
+    fields = ('text', 'option_a', 'option_b', 'option_c', 'option_d')
+
     try:
         for q in test.questions:
             translation = QuestionTranslation.query.filter_by(
@@ -544,27 +547,44 @@ def translate_test(test_id):
                 )
                 db.session.add(translation)
 
-            translation.text = translate_text(q.text, language)
-            translation.option_a = translate_text(q.option_a, language)
-            translation.option_b = translate_text(q.option_b, language)
-            translation.option_c = translate_text(q.option_c, language)
-            translation.option_d = translate_text(q.option_d, language)
+            changed = False
 
-        db.session.commit()
+            for field in fields:
+                original_text = getattr(q, field, '') or ''
+                existing_text = getattr(translation, field, '') or ''
+
+                # Бош талааны которбойбуз жана даяр котормону сактайбыз.
+                if not original_text.strip() or existing_text.strip():
+                    continue
+
+                translated_text = translate_text(original_text, language)
+                setattr(translation, field, translated_text)
+                changed = True
+
+            # Ар бир суроонун котормосун өзүнчө сактайбыз.
+            if changed:
+                db.session.commit()
+                translated_count += 1
+
         language_name = 'Өзбекче (кирилл)' if language == 'uz' else 'Арабча'
         return jsonify({
             'status': 'success',
-            'message': f'Тест {language_name} тилине которулду!'
+            'message': (
+                f'{translated_count} суроо {language_name} тилине которулду!'
+            )
         })
+
     except Exception:
         db.session.rollback()
         app.logger.exception('TRANSLATION ERROR')
         return jsonify({
             'status': 'error',
-            'message': 'Которууда ката чыкты. Интернетти жана котормо кызматын текшериңиз.'
+            'message': (
+                'Которуу убактылуу токтоду. '
+                f'{translated_count} суроо ийгиликтүү сакталды. '
+                'Бир аз убакыттан кийин кайра басыңыз.'
+            )
         }), 500
-
-
 # ---------------- ALERTS ----------------
 
 @app.route('/control/alert/review/<int:alert_id>', methods=['POST'])

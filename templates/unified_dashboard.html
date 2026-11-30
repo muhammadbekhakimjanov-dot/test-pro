@@ -403,6 +403,11 @@
                 PDF жүктөө
             </a>
 
+            <a href="{{ url_for('retake_management') }}"
+               class="btn btn-primary btn-sm">
+                Кайра тапшыруу уруксаты
+            </a>
+
             <a href="{{ url_for('logout') }}"
                class="btn btn-danger btn-sm">
                 Чыгуу
@@ -779,29 +784,15 @@
 
                             <td>
                                 <div class="translation-actions">
-                                    <form
-                                        method="POST"
-                                        action="{{ url_for('translate_test', test_id=t.id) }}"
-                                        onsubmit="return confirm('Өзбек тилине которосузбу?');">
-
-                                        <input type="hidden" name="language" value="uz">
-
-                                        <button type="submit" class="btn btn-primary btn-sm">
-                                            🇺🇿 Өзбекче
-                                        </button>
-                                    </form>
-
-                                    <form
-                                        method="POST"
-                                        action="{{ url_for('translate_test', test_id=t.id) }}"
-                                        onsubmit="return confirm('Араб тилине которосузбу?');">
-
-                                        <input type="hidden" name="language" value="ar">
-
-                                        <button type="submit" class="btn btn-success btn-sm">
-                                            🇸🇦 Арабча
-                                        </button>
-                                    </form>
+                                    <button type="button" class="btn btn-primary btn-sm"
+                                        onclick="translateTest({{ t.id }}, 'uz', this)">
+                                        🇺🇿 Өзбекче
+                                    </button>
+                                    <button type="button" class="btn btn-success btn-sm"
+                                        onclick="translateTest({{ t.id }}, 'ar', this)">
+                                        🇸🇦 Арабча
+                                    </button>
+                                    <div class="sub translate-status" id="tr-status-{{ t.id }}"></div>
                                 </div>
                             </td>
                         </tr>
@@ -972,6 +963,7 @@
                             <th>Окуучу</th>
                             <th>Тест</th>
                             <th>Балл</th>
+                            <th>Жыйынтык</th>
                         </tr>
                     </thead>
 
@@ -987,13 +979,21 @@
                                 </td>
 
                                 <td>
-                                    <strong>{{ r.score_percent }}%</strong>
-                                    ({{ r.correct_count }}/{{ r.total_questions }})
+                                    <strong>{{ r.points }} балл</strong>
+                                    ({{ r.correct_count }}/{{ r.total_questions }}, {{ r.score_percent }}%)
+                                </td>
+
+                                <td>
+                                    {% if r.passed %}
+                                        <span class="badge badge-on">Өттү</span>
+                                    {% else %}
+                                        <span class="badge badge-off">Өткөн жок</span>
+                                    {% endif %}
                                 </td>
                             </tr>
                         {% else %}
                             <tr>
-                                <td colspan="3" class="sub">
+                                <td colspan="4" class="sub">
                                     Азырынча жыйынтыктар жок.
                                 </td>
                             </tr>
@@ -1007,7 +1007,49 @@
 </div>
 
 <script>
-    const socket = io();
+    // Translation runs in small batches so the request never times out,
+    // and the result is shown here instead of a raw JSON page.
+    async function translateTest(testId, lang, btn) {
+        const status = document.getElementById("tr-status-" + testId);
+        const buttons = btn.parentElement.querySelectorAll("button");
+        buttons.forEach(b => b.disabled = true);
+        status.style.color = "";
+        status.textContent = "Которулуп жатат... (бир аз күтүңүз)";
+        let failures = 0;
+        try {
+            while (true) {
+                const body = new URLSearchParams({language: lang});
+                let res, data;
+                try {
+                    res = await fetch(`/control/test/${testId}/translate`, {
+                        method: "POST", body: body, credentials: "same-origin"
+                    });
+                    data = await res.json();
+                } catch (e) {
+                    data = {status: "error", retry: true, message: "Сервер жооп берген жок."};
+                }
+                if (data.status === "success") {
+                    failures = 0;
+                    status.textContent = data.message;
+                    if (data.remaining === 0 || data.translated_now === 0) break;
+                } else {
+                    failures += 1;
+                    if (!data.retry || failures > 6) throw new Error(data.message || "Ката чыкты.");
+                    status.textContent = "Google күтүп жатат, " + failures + "/6 кайра аракет...";
+                    await new Promise(r => setTimeout(r, 8000));
+                }
+            }
+        } catch (err) {
+            status.style.color = "#b91c1c";
+            status.textContent = err.message;
+        } finally {
+            buttons.forEach(b => b.disabled = false);
+        }
+    }
+</script>
+
+<script>
+    const socket = io({ transports: ["polling"] });
     const streamsContainer = document.getElementById("streamsContainer");
     const noStreamsMsg = document.getElementById("noStreamsMsg");
 

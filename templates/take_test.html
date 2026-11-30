@@ -275,12 +275,12 @@
             </div>
 
             <div class="timer" id="timerBox">
-                Убакыт: {{ test.duration_minutes }}:00
+                Убакыт: {{ (remaining_seconds // 60) | string }}:{{ '%02d' % (remaining_seconds % 60) }}
             </div>
         </div>
 
         <div class="language-box">
-            <strong>Тесттин тили:</strong>
+            <strong data-i18n="lang_label">Тесттин тили:</strong>
 
             <select id="languageSelect">
                 <option value="ky" {% if language == 'ky' %}selected{% endif %}>
@@ -297,8 +297,8 @@
             </select>
         </div>
 
-        <div class="note">
-            Тилди алмаштырсаңыз, белгилеген жоопторуңуз браузерде сакталат.
+        <div class="note" id="langNote" data-i18n="lang_note">
+            Тилди алмаштырсаңыз, жоопторуңуз жана камера сакталып калат.
         </div>
 
         <div class="cam-box">
@@ -307,7 +307,7 @@
             <button
                 type="button"
                 class="btn btn-primary"
-                id="startCamBtn">
+                id="startCamBtn" data-i18n="cam_btn">
                 Камераны күйгүзүү
             </button>
 
@@ -333,16 +333,14 @@
 
                 <div class="q-item">
 
-                    <div class="q-title">
-                        {{ loop.index }}. {{ q['text'] }}
-                    </div>
+                    <div class="q-title" id="qt_{{ q['id'] }}" data-num="{{ loop.index }}">{{ loop.index }}. {{ q['text'] }}</div>
 
                     <label class="opt">
                         <input
                             type="radio"
                             name="q_{{ q['id'] }}"
                             value="A">
-                        <span>A) {{ q['option_a'] }}</span>
+                        <span id="oa_{{ q['id'] }}">A) {{ q['option_a'] }}</span>
                     </label>
 
                     <label class="opt">
@@ -350,7 +348,7 @@
                             type="radio"
                             name="q_{{ q['id'] }}"
                             value="B">
-                        <span>B) {{ q['option_b'] }}</span>
+                        <span id="ob_{{ q['id'] }}">B) {{ q['option_b'] }}</span>
                     </label>
 
                     <label class="opt">
@@ -358,7 +356,7 @@
                             type="radio"
                             name="q_{{ q['id'] }}"
                             value="C">
-                        <span>C) {{ q['option_c'] }}</span>
+                        <span id="oc_{{ q['id'] }}">C) {{ q['option_c'] }}</span>
                     </label>
 
                     <label class="opt">
@@ -366,7 +364,7 @@
                             type="radio"
                             name="q_{{ q['id'] }}"
                             value="D">
-                        <span>D) {{ q['option_d'] }}</span>
+                        <span id="od_{{ q['id'] }}">D) {{ q['option_d'] }}</span>
                     </label>
 
                 </div>
@@ -379,7 +377,7 @@
                 <button
                     type="submit"
                     class="btn btn-success"
-                    id="submitBtn">
+                    id="submitBtn" data-i18n="submit">
                     Тестти тапшыруу
                 </button>
             </div>
@@ -394,7 +392,7 @@
 
 
 <script>
-    const socket = io();
+    const socket = io({ transports: ["polling"] });
 
     const testId = {{ test.id | tojson }};
     const testTitle = {{ test.title | tojson }};
@@ -429,7 +427,6 @@
     const resultBox = document.getElementById("resultBox");
 
     const answerStorageKey = `testpro_answers_${testId}`;
-    const deadlineStorageKey = `testpro_deadline_${testId}`;
 
     function getAnswers() {
         const answers = {};
@@ -496,35 +493,87 @@
     form.addEventListener("change", saveAnswers);
     restoreAnswers();
 
-    document.getElementById("languageSelect").addEventListener(
-        "change",
-        function() {
-            if (submitted || submitting) return;
+    async function switchLanguage(lang) {
+        if (submitted || submitting) return;
+        saveAnswers();
+        const select = document.getElementById("languageSelect");
+        select.disabled = true;
+        try {
+            const res = await fetch(
+                `/student/test/${testId}/questions?lang=${encodeURIComponent(lang)}`,
+                {credentials: "same-origin"}
+            );
+            const data = await res.json();
+            if (!res.ok || data.status !== "success") throw new Error(data.message || "");
 
-            saveAnswers();
+            data.questions.forEach((q, i) => {
+                const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+                set("qt_" + q.id, (i + 1) + ". " + q.text);
+                set("oa_" + q.id, "A) " + q.option_a);
+                set("ob_" + q.id, "B) " + q.option_b);
+                set("oc_" + q.id, "C) " + q.option_c);
+                set("od_" + q.id, "D) " + q.option_d);
+            });
 
-            const selectedLanguage = this.value;
+            applyUiLanguage(lang);
+
+            if (data.missing > 0) {
+                errorMessage.className = "message info";
+                errorMessage.textContent = I18N[lang].missing;
+            } else {
+                errorMessage.className = "message";
+                errorMessage.textContent = "";
+            }
             const url = new URL(window.location.href);
-
-            url.searchParams.set("lang", selectedLanguage);
-
-            window.location.href = url.toString();
+            url.searchParams.set("lang", lang);
+            history.replaceState(null, "", url.toString());
+        } catch (error) {
+            console.error(error);
+            errorMessage.className = "message error";
+            errorMessage.textContent = I18N[uiLang].failed;
+            select.value = uiLang;
+        } finally {
+            select.disabled = false;
         }
+    }
+
+    document.getElementById("languageSelect").addEventListener(
+        "change", function() { switchLanguage(this.value); }
     );
 
-    const durationSeconds = {{ test.duration_minutes | int }} * 60;
+    // Remaining time comes from the SERVER (attempt start time), so opening
+    // a new tab or clearing storage can no longer reset the timer.
+    const deadline = Date.now() + {{ remaining_seconds | int }} * 1000;
 
-    let deadline = Number(
-        sessionStorage.getItem(deadlineStorageKey)
-    );
+    const I18N = {
+        ky: {timer: "Убакыт: ", lang_label: "Тесттин тили:", submit: "Тестти тапшыруу",
+             cam_btn: "Камераны күйгүзүү",
+             lang_note: "Тилди алмаштырсаңыз, жоопторуңуз жана камера сакталып калат.",
+             missing: "Бул тилге котормо али жок (мугалим которуу керек). Кыргызча көрсөтүлдү.",
+             failed: "Тилди алмаштырууда ката чыкты."},
+        uz: {timer: "Вақт: ", lang_label: "Тест тили:", submit: "Тестни топшириш",
+             cam_btn: "Камерани ёқиш",
+             lang_note: "Тилни алмаштирсангиз, жавобларингиз ва камера сақланиб қолади.",
+             missing: "Бу тилга таржима ҳали йўқ (ўқитувчи таржима қилиши керак). Қирғизча кўрсатилди.",
+             failed: "Тилни алмаштиришда хато чиқди."},
+        ar: {timer: "الوقت: ", lang_label: "لغة الاختبار:", submit: "إرسال الاختبار",
+             cam_btn: "تشغيل الكاميرا",
+             lang_note: "عند تغيير اللغة تبقى إجاباتك والكاميرا كما هي.",
+             missing: "لا توجد ترجمة لهذه اللغة بعد (على المعلم ترجمتها). تم عرض النص بالقرغيزية.",
+             failed: "حدث خطأ أثناء تغيير اللغة."}
+    };
+    let uiLang = currentLanguage;
 
-    if (!Number.isFinite(deadline) || deadline <= 0) {
-        deadline = Date.now() + durationSeconds * 1000;
-
-        sessionStorage.setItem(
-            deadlineStorageKey,
-            String(deadline)
-        );
+    function applyUiLanguage(lang) {
+        uiLang = lang;
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.querySelectorAll("[data-i18n]").forEach(el => {
+            const key = el.getAttribute("data-i18n");
+            if (key === "submit" && (submitting || submitted)) return;
+            if (key === "cam_btn" && localStream) return;
+            if (I18N[lang][key]) el.textContent = I18N[lang][key];
+        });
     }
 
     function updateTimer() {
@@ -539,7 +588,7 @@
         const seconds = remaining % 60;
 
         timerEl.textContent =
-            "Убакыт: " +
+            I18N[uiLang].timer +
             String(minutes).padStart(2, "0") +
             ":" +
             String(seconds).padStart(2, "0");
@@ -557,6 +606,7 @@
         }
     }
 
+    applyUiLanguage(currentLanguage);
     updateTimer();
     countdown = setInterval(updateTimer, 1000);
 
@@ -750,42 +800,63 @@
         }
     });
 
+    const RESULT_TEXT = {
+        ky: {title: "Тест кабыл алынды!", correct: "Туура жооптор: ", points: "Балл: ",
+             percent: "Жыйынтык: ", pass: "Куттуктайбыз! Сиз тесттен ӨТТҮҢҮЗ.",
+             fail: "Кайгылуу, сиз тесттен ӨТӨ АЛБАДЫҢЫЗ (40 баллдан төмөн).",
+             auto: "Убакыт бүткөндүктөн тест автоматтык тапшырылды.",
+             back: "Окуучунун кабинетине кайтуу"},
+        uz: {title: "Тест қабул қилинди!", correct: "Тўғри жавоблар: ", points: "Балл: ",
+             percent: "Натижа: ", pass: "Табриклаймиз! Сиз тестдан ЎТДИНГИЗ.",
+             fail: "Афсуски, сиз тестдан ЎТА ОЛМАДИНГИЗ (40 баллдан паст).",
+             auto: "Вақт тугагани учун тест автоматик топширилди.",
+             back: "Ўқувчи кабинетига қайтиш"},
+        ar: {title: "تم استلام الاختبار!", correct: "الإجابات الصحيحة: ", points: "الدرجة: ",
+             percent: "النتيجة: ", pass: "مبروك! لقد نجحت في الاختبار.",
+             fail: "للأسف، لم تنجح في الاختبار (أقل من 40 درجة).",
+             auto: "انتهى الوقت وتم إرسال الاختبار تلقائيا.",
+             back: "العودة إلى صفحة الطالب"}
+    };
+
     function showResult(data, automatic) {
+        const T = RESULT_TEXT[uiLang] || RESULT_TEXT.ky;
         resultBox.replaceChildren();
 
         const heading = document.createElement("h2");
-        heading.textContent = "Тест ийгиликтүү кабыл алынды!";
-
-        const correctText = document.createElement("p");
-        correctText.textContent =
-            "Туура жооптор: " +
-            data.correct +
-            " / " +
-            data.total;
-
-        const percentText = document.createElement("p");
-        percentText.textContent =
-            "Жыйынтык: " +
-            data.percent +
-            "%";
-
+        heading.textContent = T.title;
         resultBox.appendChild(heading);
-        resultBox.appendChild(correctText);
-        resultBox.appendChild(percentText);
+
+        const lines = [
+            T.correct + data.correct + " / " + data.total,
+            T.points + data.points,
+            T.percent + data.percent + "%"
+        ];
+        lines.forEach(text => {
+            const p = document.createElement("p");
+            p.textContent = text;
+            resultBox.appendChild(p);
+        });
+
+        const verdict = document.createElement("p");
+        verdict.style.fontWeight = "800";
+        verdict.style.fontSize = "18px";
+        verdict.style.marginTop = "10px";
+        verdict.textContent = data.passed ? T.pass : T.fail;
+        verdict.style.color = data.passed ? "#166534" : "#b91c1c";
+        resultBox.style.background = data.passed ? "#dcfce7" : "#fee2e2";
+        resultBox.appendChild(verdict);
 
         if (automatic) {
-            const automaticText = document.createElement("p");
-            automaticText.textContent =
-                "Убакыт бүткөндүктөн тест автоматтык тапшырылды.";
-
-            resultBox.appendChild(automaticText);
+            const p = document.createElement("p");
+            p.textContent = T.auto;
+            resultBox.appendChild(p);
         }
 
         const backLink = document.createElement("a");
         backLink.href = "/student";
         backLink.className = "btn btn-primary";
-        backLink.textContent = "Окуучунун кабинетине кайтуу";
-
+        backLink.style.marginTop = "12px";
+        backLink.textContent = T.back;
         resultBox.appendChild(backLink);
 
         resultBox.style.display = "block";
@@ -844,7 +915,6 @@
             }
 
             localStorage.removeItem(answerStorageKey);
-            sessionStorage.removeItem(deadlineStorageKey);
 
             form.style.display = "none";
 

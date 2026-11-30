@@ -3,6 +3,7 @@ import os
 import io
 import socket
 import random
+import time
 from datetime import datetime
 from functools import wraps
 
@@ -27,7 +28,6 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
 from deep_translator import GoogleTranslator
-import cyrtranslit
 
 from models import (
     db, User, Test, Question,
@@ -47,6 +47,10 @@ if database_url.startswith('postgres://'):
 
 app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True}
+
+POINTS_PER_QUESTION = 2   # ҳар бир тўғри жавоб = 2 балл
+PASS_POINTS = 40          # 40 баллдан паст — ўтмайди
 
 db.init_app(app)
 
@@ -155,6 +159,13 @@ def can_manage_test(test):
     return current_user.role == 'admin' or test.teacher_id == current_user.id
 
 
+def visible_test_ids():
+    """None = all tests (admin). Teachers only see their own tests."""
+    if current_user.role == 'admin':
+        return None
+    return [t.id for t in Test.query.filter_by(teacher_id=current_user.id).all()]
+
+
 # ---------------- LOGIN ----------------
 
 @app.route('/', methods=['GET', 'POST'])
@@ -194,12 +205,22 @@ def logout():
 def control_dashboard():
     students = User.query.filter_by(role='student').all()
     teachers = User.query.filter_by(role='teacher').all()
-    tests = Test.query.order_by(Test.created_at.desc()).all()
-    results = TestResult.query.order_by(TestResult.submitted_at.desc()).all()
-    alerts = ProctoringAlert.query.order_by(
-        ProctoringAlert.timestamp.desc()
-    ).limit(50).all()
-    attempts = TestAttempt.query.order_by(TestAttempt.started_at.desc()).all()
+    ids = visible_test_ids()
+
+    tests_q = Test.query
+    results_q = TestResult.query
+    alerts_q = ProctoringAlert.query
+    attempts_q = TestAttempt.query
+    if ids is not None:
+        tests_q = tests_q.filter(Test.id.in_(ids))
+        results_q = results_q.filter(TestResult.test_id.in_(ids))
+        alerts_q = alerts_q.filter(ProctoringAlert.test_id.in_(ids))
+        attempts_q = attempts_q.filter(TestAttempt.test_id.in_(ids))
+
+    tests = tests_q.order_by(Test.created_at.desc()).all()
+    results = results_q.order_by(TestResult.submitted_at.desc()).all()
+    alerts = alerts_q.order_by(ProctoringAlert.timestamp.desc()).limit(50).all()
+    attempts = attempts_q.order_by(TestAttempt.started_at.desc()).all()
 
     avg_score = (
         round(sum(r.score_percent or 0 for r in results) / len(results), 1)
@@ -273,6 +294,15 @@ def delete_user(user_id):
     if user.id == current_user.id:
         flash('Өз аккаунтуңузду өчүрө албайсыз!', 'warning')
         return redirect(url_for('control_dashboard'))
+
+    if user.role in ('teacher', 'admin') and Test.query.filter_by(teacher_id=user.id).count():
+        flash('Бул мугалимдин тесттери бар. Адегенде тесттерди өчүрүңүз.', 'warning')
+        return redirect(url_for('control_dashboard'))
+
+    # Remove references that would break the foreign key on PostgreSQL.
+    TestAttempt.query.filter_by(retake_allowed_by_id=user.id).update(
+        {'retake_allowed_by_id': None}, synchronize_session=False
+    )
 
     # Delete dependent records before deleting the user.
     TestAttempt.query.filter_by(student_id=user.id).delete(
@@ -487,6 +517,55 @@ def add_question():
 
 # ---------------- AUTOMATIC TRANSLATION ----------------
 
+_UZ_APOS = "\u02bb\u02bc\u2018\u2019`\u00b4\u02b9'"
+
+
+def uz_latin_to_cyrillic(text_value):
+    """Own Uzbek Latin -> Cyrillic converter (does not depend on cyrtranslit)."""
+    for ch in _UZ_APOS:
+        text_value = text_value.replace(ch, "'")
+
+    pairs = [
+        ("O'", "\u040e"), ("o'", "\u045e"), ("G'", "\u0492"), ("g'", "\u0493"),
+        ("Sh", "\u0428"), ("SH", "\u0428"), ("sh", "\u0448"),
+        ("Ch", "\u0427"), ("CH", "\u0427"), ("ch", "\u0447"),
+        ("Yo", "\u0401"), ("yo", "\u0451"), ("Yu", "\u042e"), ("yu", "\u044e"),
+        ("Ya", "\u042f"), ("ya", "\u044f"), ("Ts", "\u0426"), ("ts", "\u0446"),
+    ]
+    single = {
+        "a": "\u0430", "b": "\u0431", "d": "\u0434", "e": "\u0435", "f": "\u0444",
+        "g": "\u0433", "h": "\u04b3", "i": "\u0438", "j": "\u0436", "k": "\u043a",
+        "l": "\u043b", "m": "\u043c", "n": "\u043d", "o": "\u043e", "p": "\u043f",
+        "q": "\u049b", "r": "\u0440", "s": "\u0441", "t": "\u0442", "u": "\u0443",
+        "v": "\u0432", "x": "\u0445", "y": "\u0439", "z": "\u0437", "'": "\u044a",
+    }
+    out = []
+    i = 0
+    n = len(text_value)
+    while i < n:
+        two = text_value[i:i + 2]
+        hit = next((c for l, c in pairs if two == l), None)
+        if hit in ("\u0401", "\u0451") and text_value[i + 2:i + 3] == "'":
+            hit = None   # yo' = й + ў, not ё
+        if hit:
+            out.append(hit)
+            i += 2
+            continue
+        ch = text_value[i]
+        low = ch.lower()
+        if low in single:
+            prev_is_letter = i > 0 and text_value[i - 1].isalpha()
+            if low == "e" and not prev_is_letter:
+                mapped = "\u044d"          # word-initial e -> э
+            else:
+                mapped = single[low]
+            out.append(mapped.upper() if ch.isupper() else mapped)
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def translate_text(text_value, language):
     if not text_value:
         return ''
@@ -494,15 +573,31 @@ def translate_text(text_value, language):
     if language not in ('uz', 'ar'):
         raise ValueError('Тил туура эмес тандалды.')
 
-    translated = GoogleTranslator(
-        source='auto',
-        target=language
-    ).translate(text_value)
+    last_error = None
+    translated = None
+    for attempt in range(6):
+        try:
+            time.sleep(0.5)    # Google allows only ~5 requests per second
+            translated = GoogleTranslator(
+                source='auto', target=language
+            ).translate(text_value[:4900])
+            break
+        except Exception as exc:
+            last_error = exc
+            time.sleep(2 + attempt * 2)   # back off: 2,4,6,8,10 sec
+    else:
+        raise last_error
+
+    if translated is None:
+        translated = ''
 
     if language == 'uz':
-        translated = cyrtranslit.to_cyrillic(translated, 'uz')
+        translated = uz_latin_to_cyrillic(translated)
 
     return translated
+
+
+TRANSLATE_BATCH = 2   # questions per request (keeps each request short)
 
 
 @app.route('/control/test/<int:test_id>/translate', methods=['POST'])
@@ -530,47 +625,53 @@ def translate_test(test_id):
             'message': 'Тестте суроолор жок.'
         }), 400
 
-    translated_count = 0
     fields = ('text', 'option_a', 'option_b', 'option_c', 'option_d')
 
+    def needs_work(q, translation):
+        for field in fields:
+            original = (getattr(q, field, '') or '').strip()
+            existing = (getattr(translation, field, '') or '').strip() if translation else ''
+            if original and not existing:
+                return True
+        return False
+
+    translations = {
+        t.question_id: t for t in QuestionTranslation.query.filter(
+            QuestionTranslation.question_id.in_([q.id for q in test.questions]),
+            QuestionTranslation.language == language
+        ).all()
+    }
+    pending = [q for q in test.questions if needs_work(q, translations.get(q.id))]
+    total = len(test.questions)
+
+    translated_now = 0
     try:
-        for q in test.questions:
-            translation = QuestionTranslation.query.filter_by(
-                question_id=q.id,
-                language=language
-            ).first()
-
+        for q in pending[:TRANSLATE_BATCH]:
+            translation = translations.get(q.id)
             if translation is None:
-                translation = QuestionTranslation(
-                    question_id=q.id,
-                    language=language
-                )
+                translation = QuestionTranslation(question_id=q.id, language=language)
                 db.session.add(translation)
-
-            changed = False
 
             for field in fields:
                 original_text = getattr(q, field, '') or ''
                 existing_text = getattr(translation, field, '') or ''
-
-                # Бош талааны которбойбуз жана даяр котормону сактайбыз.
                 if not original_text.strip() or existing_text.strip():
                     continue
+                setattr(translation, field, translate_text(original_text, language))
+                db.session.commit()      # save every field right away
 
-                translated_text = translate_text(original_text, language)
-                setattr(translation, field, translated_text)
-                changed = True
+            translated_now += 1
 
-            # Ар бир суроонун котормосун өзүнчө сактайбыз.
-            if changed:
-                db.session.commit()
-                translated_count += 1
-
-        language_name = 'Өзбекче (кирилл)' if language == 'uz' else 'Арабча'
+        remaining = max(len(pending) - translated_now, 0)
         return jsonify({
             'status': 'success',
+            'translated_now': translated_now,
+            'remaining': remaining,
+            'total': total,
+            'done': total - remaining,
             'message': (
-                f'{translated_count} суроо {language_name} тилине которулду!'
+                'Бардык суроолор которулду!' if remaining == 0
+                else f'{total - remaining}/{total} суроо которулду...'
             )
         })
 
@@ -579,12 +680,14 @@ def translate_test(test_id):
         app.logger.exception('TRANSLATION ERROR')
         return jsonify({
             'status': 'error',
+            'retry': True,
             'message': (
-                'Которуу убактылуу токтоду. '
-                f'{translated_count} суроо ийгиликтүү сакталды. '
-                'Бир аз убакыттан кийин кайра басыңыз.'
+                'Google которгуч бир аз тыным сурады. '
+                'Бир аз күтүп, кайра басыңыз - даяр котормолор сакталган.'
             )
         }), 500
+
+
 # ---------------- ALERTS ----------------
 
 @app.route('/control/alert/review/<int:alert_id>', methods=['POST'])
@@ -592,6 +695,8 @@ def translate_test(test_id):
 @role_required('admin', 'teacher')
 def review_alert(alert_id):
     alert = db.get_or_404(ProctoringAlert, alert_id)
+    if not can_manage_test(alert.test):
+        return jsonify({'status': 'error'}), 403
     alert.reviewed = True
     db.session.commit()
     return jsonify({'status': 'ok'})
@@ -610,7 +715,13 @@ def retake_management():
         query = query.join(Test, TestAttempt.test_id == Test.id).filter(
             Test.teacher_id == current_user.id
         )
-    attempts = query.all()
+    seen = set()
+    attempts = []
+    for a in query.all():       # newest first -> keep only the latest per student+test
+        key = (a.student_id, a.test_id)
+        if a.is_submitted and key not in seen:
+            seen.add(key)
+            attempts.append(a)
     return render_template_string("""
     <!doctype html><html lang="ky"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -644,6 +755,11 @@ def retake_management():
 @role_required('admin', 'teacher')
 def allow_retake(attempt_id):
     attempt = db.get_or_404(TestAttempt, attempt_id)
+    latest = TestAttempt.query.filter_by(
+        student_id=attempt.student_id, test_id=attempt.test_id, is_submitted=True
+    ).order_by(TestAttempt.submitted_at.desc(), TestAttempt.id.desc()).first()
+    if latest is not None:
+        attempt = latest
     if not can_manage_test(attempt.test):
         flash('Бул тестке уруксат берүү укугуңуз жок.', 'danger')
         return redirect(url_for('retake_management'))
@@ -673,10 +789,27 @@ def student_dashboard():
         student_id=current_user.id
     ).order_by(TestResult.submitted_at.desc()).all()
 
+    done = {}
+    for a in TestAttempt.query.filter_by(
+        student_id=current_user.id, is_submitted=True
+    ).order_by(TestAttempt.submitted_at.asc(), TestAttempt.id.asc()).all():
+        done[a.test_id] = bool(a.retake_allowed)   # last one wins = latest attempt
+    in_progress = {
+        a.test_id for a in TestAttempt.query.filter_by(
+            student_id=current_user.id, is_submitted=False
+        ).all()
+    }
+    # locked = already submitted, no retake permission, nothing in progress
+    locked_ids = {
+        tid for tid, allowed in done.items()
+        if not allowed and tid not in in_progress
+    }
+
     return render_template(
         'student_dashboard.html',
         tests=tests,
-        results=my_results
+        results=my_results,
+        locked_ids=locked_ids
     )
 
 
@@ -750,26 +883,72 @@ def take_test(test_id):
         flash('Тесттин айрым суроолору табылган жок. Мугалимге кайрылыңыз.', 'danger')
         return redirect(url_for('student_dashboard'))
 
-    localized_questions = []
-    for q in selected_questions:
-        translation = None
-        if language != 'ky':
-            translation = QuestionTranslation.query.filter_by(
-                question_id=q.id, language=language
-            ).first()
-        localized_questions.append({
-            'id': q.id,
-            'text': translation.text if translation and translation.text else q.text,
-            'option_a': translation.option_a if translation and translation.option_a else q.option_a,
-            'option_b': translation.option_b if translation and translation.option_b else q.option_b,
-            'option_c': translation.option_c if translation and translation.option_c else q.option_c,
-            'option_d': translation.option_d if translation and translation.option_d else q.option_d
-        })
+    localized_questions, _missing = localize_questions(selected_questions, language)
+
+    duration_seconds = int(test.duration_minutes or 20) * 60
+    elapsed = (datetime.utcnow() - attempt.started_at).total_seconds()
+    remaining_seconds = max(int(duration_seconds - elapsed), 0)
 
     return render_template(
         'take_test.html', test=test, questions=localized_questions,
-        language=language, text_direction='rtl' if language == 'ar' else 'ltr'
+        language=language, text_direction='rtl' if language == 'ar' else 'ltr',
+        remaining_seconds=remaining_seconds
     )
+
+
+def localize_questions(questions, language):
+    """Return (list of dicts, number of questions that have no translation)."""
+    translations = {}
+    if language != 'ky' and questions:
+        translations = {
+            t.question_id: t for t in QuestionTranslation.query.filter(
+                QuestionTranslation.question_id.in_([q.id for q in questions]),
+                QuestionTranslation.language == language
+            ).all()
+        }
+
+    result = []
+    missing = 0
+    for q in questions:
+        tr = translations.get(q.id)
+        if language != 'ky' and not (tr and tr.text):
+            missing += 1
+        result.append({
+            'id': q.id,
+            'text': tr.text if tr and tr.text else q.text,
+            'option_a': tr.option_a if tr and tr.option_a else q.option_a,
+            'option_b': tr.option_b if tr and tr.option_b else q.option_b,
+            'option_c': tr.option_c if tr and tr.option_c else q.option_c,
+            'option_d': tr.option_d if tr and tr.option_d else q.option_d,
+        })
+    return result, missing
+
+
+@app.route('/student/test/<int:test_id>/questions')
+@login_required
+@role_required('student')
+def test_questions_json(test_id):
+    """Lets the page switch language WITHOUT reloading (camera keeps running)."""
+    test = db.get_or_404(Test, test_id)
+    language = request.args.get('lang', 'ky')
+    if language not in ('ky', 'uz', 'ar'):
+        language = 'ky'
+
+    attempt = TestAttempt.query.filter_by(
+        student_id=current_user.id, test_id=test.id, is_submitted=False
+    ).order_by(TestAttempt.started_at.desc()).first()
+    if attempt is None:
+        return jsonify({'status': 'error', 'message': 'Активдүү аракет жок.'}), 400
+
+    ids = attempt.selected_question_ids or []
+    by_id = {q.id: q for q in Question.query.filter(
+        Question.id.in_(ids), Question.test_id == test.id).all()}
+    ordered = [by_id[i] for i in ids if i in by_id]
+    items, missing = localize_questions(ordered, language)
+    return jsonify({
+        'status': 'success', 'language': language,
+        'questions': items, 'missing': missing, 'total': len(items)
+    })
 
 # ---------------- SUBMIT TEST ----------------
 
@@ -856,7 +1035,7 @@ def submit_test(test_id):
     db.session.add(result)
     db.session.commit()
 
-    points = correct_count * 2
+    points = correct_count * POINTS_PER_QUESTION
     return jsonify({
         'status': 'success',
         'correct': correct_count,
@@ -864,8 +1043,8 @@ def submit_test(test_id):
         'total': total,
         'percent': score_percent,
         'points': points,
-        'passed': points >= 40,
-        'pass_mark': 40
+        'passed': points >= PASS_POINTS,
+        'pass_mark': PASS_POINTS
     })
 
 
@@ -891,7 +1070,11 @@ def export_excel():
         'Эскертүүлөр саны'
     ])
 
-    results = TestResult.query.all()
+    ids = visible_test_ids()
+    results_q = TestResult.query
+    if ids is not None:
+        results_q = results_q.filter(TestResult.test_id.in_(ids))
+    results = results_q.all()
     for result in results:
         alert_count = ProctoringAlert.query.filter_by(
             student_id=result.student_id,
@@ -905,8 +1088,8 @@ def export_excel():
             result.wrong_count,
             result.total_questions,
             result.score_percent,
-            (result.correct_count or 0) * 2,
-            'Өттү' if (result.correct_count or 0) * 2 >= 40 else 'Өткөн жок',
+            (result.correct_count or 0) * POINTS_PER_QUESTION,
+            'Ўтди' if (result.correct_count or 0) * POINTS_PER_QUESTION >= PASS_POINTS else 'Ўтмади',
             result.submitted_at.strftime('%Y-%m-%d %H:%M') if result.submitted_at else '',
             alert_count
         ])
@@ -928,10 +1111,18 @@ def export_excel():
 @role_required('admin', 'teacher')
 def export_pdf():
     output = io.BytesIO()
-    font_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'DejaVuSans.ttf')
-    if not os.path.exists(font_path):
-        font_path = os.path.join(os.environ.get('WINDIR', 'C:/Windows'), 'Fonts', 'arial.ttf')
-    if not os.path.exists(font_path):
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    font_candidates = [
+        os.path.join(base_dir, 'DejaVuSans.ttf'),
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',   # Linux / Render
+        os.path.join(os.environ.get('WINDIR', 'C:/Windows'), 'Fonts', 'arial.ttf'),
+    ]
+    # An empty/corrupt file must not be used (that caused the PDF error).
+    font_path = next(
+        (p for p in font_candidates if os.path.exists(p) and os.path.getsize(p) > 10000),
+        None
+    )
+    if not font_path:
         flash('PDF үчүн DejaVuSans.ttf шрифти табылган жок. Аны app.py менен бир папкага коюңуз.', 'danger')
         return redirect(url_for('control_dashboard'))
 
@@ -948,33 +1139,45 @@ def export_pdf():
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
         'KyTitle', parent=styles['Title'], fontName='TESTPRO_KY',
-        fontSize=15, leading=19, alignment=TA_CENTER, spaceAfter=5
+        fontSize=13, leading=17, alignment=TA_CENTER, spaceAfter=4
     )
     normal = ParagraphStyle(
         'KyNormal', parent=styles['Normal'], fontName='TESTPRO_KY',
         fontSize=8, leading=11
     )
     small = ParagraphStyle(
-        'KySmall', parent=normal, fontSize=7, leading=9
+        'KySmall', parent=normal, fontSize=8, leading=10
+    )
+    center_small = ParagraphStyle(
+        'KyCenterSmall', parent=normal, alignment=TA_CENTER
     )
 
-    results = TestResult.query.order_by(TestResult.submitted_at.asc()).all()
+    ids = visible_test_ids()
+    results_q = TestResult.query
+    if ids is not None:
+        results_q = results_q.filter(TestResult.test_id.in_(ids))
+    results = results_q.order_by(TestResult.submitted_at.asc()).all()
     story = [
-        Paragraph('Имом Аль-Бухарий мадрасаси', title_style),
-        Paragraph('Окуучулардын тест тапшыруу жыйынтыктары', title_style),
+        Paragraph(
+            'Имом Аль-Бухарий мадрасаси ўқувчиларининг мантиқ фанидан '
+            'топширган тестлари натижаси', title_style
+        ),
+        Paragraph(
+            'Ҳисобот санаси: ' + datetime.now().strftime('%d.%m.%Y'), center_small
+        ),
         Spacer(1, 5*mm)
     ]
     data = [[
-        Paragraph('№', small), Paragraph('Окуучунун аты-жөнү', small),
-        Paragraph('Тесттин аталышы', small), Paragraph('Туура', small),
-        Paragraph('Жалпы', small), Paragraph('Баллы', small),
-        Paragraph('Жыйынтык', small), Paragraph('Күнү', small)
+        Paragraph('№', small), Paragraph('Ўқувчининг ф.и.ш.', small),
+        Paragraph('Тест', small), Paragraph('Тўғри', small),
+        Paragraph('Жами', small), Paragraph('Балл', small),
+        Paragraph('Натижа', small), Paragraph('Сана', small)
     ]]
     passed_count = 0
     failed_count = 0
     for i, r in enumerate(results, 1):
-        points = (r.correct_count or 0) * 2
-        passed = points >= 40
+        points = (r.correct_count or 0) * POINTS_PER_QUESTION
+        passed = points >= PASS_POINTS
         passed_count += int(passed)
         failed_count += int(not passed)
         data.append([
@@ -982,13 +1185,18 @@ def export_pdf():
             Paragraph((r.student.full_name if r.student else '—'), small),
             Paragraph((r.test.title if r.test else '—'), small),
             str(r.correct_count or 0), str(r.total_questions or 0),
-            str(points), 'Өттү' if passed else 'Өткөн жок',
+            str(points),
+            Paragraph(
+                '<font color="#15803d">Ўтди</font>' if passed
+                else '<font color="#b91c1c">Ўтмади</font>', small
+            ),
             r.submitted_at.strftime('%d.%m.%Y') if r.submitted_at else '—'
         ])
 
-    table = Table(data, repeatRows=1, colWidths=[8*mm, 37*mm, 40*mm, 12*mm, 12*mm, 13*mm, 20*mm, 22*mm])
+    table = Table(data, repeatRows=1, colWidths=[8*mm, 45*mm, 38*mm, 13*mm, 13*mm, 13*mm, 20*mm, 22*mm])
     table.setStyle(TableStyle([
         ('FONTNAME', (0,0), (-1,-1), 'TESTPRO_KY'),
+        ('FONTSIZE', (0,0), (-1,-1), 8),
         ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#e8edf5')),
         ('TEXTCOLOR', (0,0), (-1,0), colors.HexColor('#172033')),
         ('GRID', (0,0), (-1,-1), 0.35, colors.HexColor('#aab3c2')),
@@ -1004,32 +1212,36 @@ def export_pdf():
     ]))
     story.extend([table, Spacer(1, 6*mm)])
     story.append(Paragraph(
-        f'Жалпы окуучу тапшырган тесттер: {len(results)}. '
-        f'Өткөндөр: {passed_count}. Өтпөгөндөр: {failed_count}.', normal
+        f'Жами тест топширганлар: {len(results)}. '
+        f'Ўтганлар: {passed_count}. Ўтмаганлар: {failed_count}. '
+        f'(Ҳар бир тўғри жавоб — {POINTS_PER_QUESTION} балл, '
+        f'ўтиш чегараси — {PASS_POINTS} балл.)', normal
     ))
-    story.append(Spacer(1, 14*mm))
+    story.append(Spacer(1, 16*mm))
     signatures = [
-        [Paragraph('Мудир: Султанов Жамалиддин __________________', normal),
-         Paragraph('Мугалим: Абдиллажанов Сирожиддин __________________', normal)],
-        [Paragraph('Мөөр орду', normal), Paragraph('Күнү: ____ / ____ / ______', normal)]
+        [Paragraph('Мудир: Султанов Жамалиддин', normal),
+         Paragraph('Мугалим: Абдиллажанов Сирожиддин', normal)],
+        [Paragraph('Қўл қўйиш жойи: ______________________', normal),
+         Paragraph('Қўл қўйиш жойи: ______________________', normal)],
+        [Paragraph('Сана: ____ / ____ / ________', normal),
+         Paragraph('Сана: ____ / ____ / ________', normal)],
     ]
-    sign_table = Table(signatures, colWidths=[88*mm, 88*mm], rowHeights=[14*mm, 20*mm])
+    sign_table = Table(signatures, colWidths=[88*mm, 88*mm], rowHeights=[9*mm, 16*mm, 9*mm])
     sign_table.setStyle(TableStyle([
         ('FONTNAME', (0,0), (-1,-1), 'TESTPRO_KY'),
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
-        ('BOX', (0,1), (0,1), 0.6, colors.grey),
+        ('VALIGN', (0,0), (-1,-1), 'BOTTOM'),
         ('LEFTPADDING', (0,0), (-1,-1), 4),
-        ('TOPPADDING', (0,0), (-1,-1), 4),
     ]))
     story.append(sign_table)
     doc.build(story)
     output.seek(0)
-    return send_file(output, download_name='TESTPRO_Jyyyntyk_A4.pdf', as_attachment=True, mimetype='application/pdf')
+    return send_file(output, download_name='TESTPRO_Natija_A4.pdf', as_attachment=True, mimetype='application/pdf')
 
 
 # ---------------- CAMERA / WEBRTC ----------------
 
 active_streams = {}
+supervisor_sids = set()
 
 
 def is_supervisor():
@@ -1043,6 +1255,7 @@ def is_supervisor():
 def handle_admin_join():
     if is_supervisor():
         join_room('supervisors')
+        supervisor_sids.add(request.sid)
         join_room('admins')
         emit('active_students_list', active_streams)
 
@@ -1070,12 +1283,18 @@ def handle_student_ready(data):
 
 @socketio.on('webrtc_offer')
 def handle_webrtc_offer(data):
+    """Student sends the offer to the supervisor who requested the stream."""
     data = data or {}
-    if not is_supervisor():
+    if not current_user.is_authenticated or 'offer' not in data:
         return
 
     target_sid = data.get('target_sid')
-    if target_sid not in active_streams or 'offer' not in data:
+    if not target_sid:
+        return
+
+    # Only a student that is registered as streaming may send an offer,
+    # and only to a supervisor socket.
+    if request.sid not in active_streams or target_sid not in supervisor_sids:
         return
 
     emit(
@@ -1152,7 +1371,8 @@ def handle_proctoring_alert(data):
     # Only accept alerts for an existing attempt belonging to this student.
     attempt = TestAttempt.query.filter_by(
         student_id=current_user.id,
-        test_id=test_id
+        test_id=test_id,
+        is_submitted=False
     ).first()
     if not attempt:
         return
@@ -1178,6 +1398,7 @@ def handle_proctoring_alert(data):
 
 @socketio.on('disconnect')
 def handle_disconnect():
+    supervisor_sids.discard(request.sid)
     if request.sid in active_streams:
         info = active_streams.pop(request.sid)
         emit(

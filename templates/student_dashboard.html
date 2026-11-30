@@ -103,7 +103,9 @@
               <div class="meta" style="margin-bottom: 10px;">
                 Суроолор: <strong>{{ t.questions|length }}</strong> | Убактысы: <strong>{{ t.duration_minutes }} мүн.</strong>
               </div>
-              {% if t.questions %}
+              {% if t.id in locked_ids %}
+                <span class="meta">✔ Тест тапшырылган. Кайра тапшыруу үчүн мугалимден уруксат алыңыз.</span>
+              {% elif t.questions %}
                 <a href="{{ url_for('take_test', test_id=t.id) }}" class="btn btn-primary btn-sm">Тестти баштоо</a>
               {% else %}
                 <span class="meta">Суроолор кошула элек</span>
@@ -126,7 +128,8 @@
           <tr>
             <th>Тесттин аталышы</th>
             <th>Туура / Жалпы</th>
-            <th>Балл (%)</th>
+            <th>Балл</th>
+            <th>Жыйынтык</th>
             <th>Тапшырылган убактысы</th>
           </tr>
         </thead>
@@ -135,11 +138,12 @@
             <tr>
               <td><strong>{{ r.test.title if r.test else "Тест #" ~ r.test_id }}</strong></td>
               <td>{{ r.correct_count }} / {{ r.total_questions }}</td>
-              <td><span class="score-pill">{{ r.score_percent }}%</span></td>
+              <td><span class="score-pill">{{ r.points }} балл ({{ r.score_percent }}%)</span></td>
+              <td>{% if r.passed %}<strong style="color:#166534">Өттү</strong>{% else %}<strong style="color:#b91c1c">Өткөн жок</strong>{% endif %}</td>
               <td>{{ r.submitted_at.strftime("%Y-%m-%d %H:%M") if r.submitted_at else "—" }}</td>
             </tr>
           {% else %}
-            <tr><td colspan="4" class="sub">Сиз азырынча бир да тест тапшыра элексиз.</td></tr>
+            <tr><td colspan="5" class="sub">Сиз азырынча бир да тест тапшыра элексиз.</td></tr>
           {% endfor %}
         </tbody>
       </table>

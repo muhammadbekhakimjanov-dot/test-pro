@@ -1,3 +1,4 @@
+
 import os
 import io
 import socket
@@ -6,7 +7,7 @@ from datetime import datetime
 from functools import wraps
 
 from flask import (
-    Flask, render_template, request, redirect,
+    Flask, render_template, render_template_string, request, redirect,
     url_for, flash, jsonify, send_file
 )
 from flask_login import (
@@ -17,8 +18,14 @@ from flask_socketio import SocketIO, emit, join_room
 from sqlalchemy import inspect, text
 
 import openpyxl
-from reportlab.lib.pagesizes import letter
-from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
 from deep_translator import GoogleTranslator
 import cyrtranslit
 
@@ -78,47 +85,39 @@ def load_user(user_id):
 
 
 def init_db():
-    """Create missing tables and safely add the new test setting column."""
+    """Create missing tables and safely add columns without deleting data."""
     with app.app_context():
         db.create_all()
 
-        # db.create_all() does not add columns to an existing table.
-        test_columns = {
-            column['name']
-            for column in inspect(db.engine).get_columns('tests')
+        additions = {
+            'tests': {
+                'questions_per_student': 'INTEGER NOT NULL DEFAULT 30',
+            },
+            'test_attempts': {
+                'retake_allowed': 'BOOLEAN NOT NULL DEFAULT FALSE',
+                'retake_allowed_by_id': 'INTEGER NULL',
+                'retake_allowed_at': 'TIMESTAMP NULL',
+                'retake_consumed_at': 'TIMESTAMP NULL',
+            },
         }
 
-        if 'questions_per_student' not in test_columns:
-            with db.engine.begin() as connection:
-                connection.execute(text(
-                    'ALTER TABLE tests '
-                    'ADD COLUMN questions_per_student '
-                    'INTEGER NOT NULL DEFAULT 30'
-                ))
+        inspector = inspect(db.engine)
+        with db.engine.begin() as connection:
+            for table_name, columns_to_add in additions.items():
+                existing = {c['name'] for c in inspector.get_columns(table_name)}
+                for column_name, column_type in columns_to_add.items():
+                    if column_name not in existing:
+                        connection.execute(text(
+                            f'ALTER TABLE {table_name} ADD COLUMN {column_name} {column_type}'
+                        ))
 
-        # Ensure the default accounts exist. Do not overwrite existing passwords.
         if not User.query.filter_by(username='admin').first():
-            admin = User(
-                full_name='Башкы Администратор',
-                username='admin',
-                role='admin'
-            )
+            admin = User(full_name='Башкы Администратор', username='admin', role='admin')
             admin.set_password('admin123')
-
-            teacher = User(
-                full_name='Асанов Улан (Мугалим)',
-                username='teacher',
-                role='teacher'
-            )
+            teacher = User(full_name='Асанов Улан (Мугалим)', username='teacher', role='teacher')
             teacher.set_password('teacher123')
-
-            student = User(
-                full_name='Кадырова Айгерим (Окуучу)',
-                username='student',
-                role='student'
-            )
+            student = User(full_name='Кадырова Айгерим (Окуучу)', username='student', role='student')
             student.set_password('student123')
-
             db.session.add_all([admin, teacher, student])
             db.session.commit()
 
@@ -200,6 +199,7 @@ def control_dashboard():
     alerts = ProctoringAlert.query.order_by(
         ProctoringAlert.timestamp.desc()
     ).limit(50).all()
+    attempts = TestAttempt.query.order_by(TestAttempt.started_at.desc()).all()
 
     avg_score = (
         round(sum(r.score_percent or 0 for r in results) / len(results), 1)
@@ -227,6 +227,7 @@ def control_dashboard():
         teachers=teachers,
         tests=tests,
         results=results,
+        attempts=attempts,
         alerts=alerts,
         share_links=share_links
     )
@@ -273,6 +274,7 @@ def delete_user(user_id):
         flash('Өз аккаунтуңузду өчүрө албайсыз!', 'warning')
         return redirect(url_for('control_dashboard'))
 
+    # Delete dependent records before deleting the user.
     TestAttempt.query.filter_by(student_id=user.id).delete(
         synchronize_session=False
     )
@@ -336,6 +338,7 @@ def create_test():
     return redirect(url_for('control_dashboard'))
 
 
+# This endpoint is used by unified_dashboard.html.
 @app.route(
     '/control/test/update_questions_count/<int:test_id>',
     methods=['POST']
@@ -496,10 +499,10 @@ def translate_text(text_value, language):
         target=language
     ).translate(text_value)
 
-    if language == 'uz' and translated:
+    if language == 'uz':
         translated = cyrtranslit.to_cyrillic(translated, 'uz')
 
-    return translated or ''
+    return translated
 
 
 @app.route('/control/test/<int:test_id>/translate', methods=['POST'])
@@ -508,14 +511,24 @@ def translate_text(text_value, language):
 def translate_test(test_id):
     test = db.get_or_404(Test, test_id)
 
-    language = (request.form.get('language') or '').strip().lower()
+    if not can_manage_test(test):
+        return jsonify({
+            'status': 'error',
+            'message': 'Бул тестти которууга уруксатыңыз жок!'
+        }), 403
+
+    language = request.form.get('language') or ''
     if language not in ('uz', 'ar'):
-        flash('Тил туура эмес тандалды.', 'danger')
-        return redirect(url_for('control_dashboard'))
+        return jsonify({
+            'status': 'error',
+            'message': 'Тил туура эмес тандалды.'
+        }), 400
 
     if not test.questions:
-        flash('Тестте суроолор жок.', 'warning')
-        return redirect(url_for('control_dashboard'))
+        return jsonify({
+            'status': 'error',
+            'message': 'Тестте суроолор жок.'
+        }), 400
 
     translated_count = 0
     fields = ('text', 'option_a', 'option_b', 'option_c', 'option_d')
@@ -540,6 +553,7 @@ def translate_test(test_id):
                 original_text = getattr(q, field, '') or ''
                 existing_text = getattr(translation, field, '') or ''
 
+                # Бош талааны которбойбуз жана даяр котормону сактайбыз.
                 if not original_text.strip() or existing_text.strip():
                     continue
 
@@ -547,28 +561,30 @@ def translate_test(test_id):
                 setattr(translation, field, translated_text)
                 changed = True
 
+            # Ар бир суроонун котормосун өзүнчө сактайбыз.
             if changed:
                 db.session.commit()
                 translated_count += 1
 
         language_name = 'Өзбекче (кирилл)' if language == 'uz' else 'Арабча'
-        flash(
-            f'{translated_count} суроо {language_name} тилине которулду!',
-            'success'
-        )
-        return redirect(url_for('control_dashboard'))
+        return jsonify({
+            'status': 'success',
+            'message': (
+                f'{translated_count} суроо {language_name} тилине которулду!'
+            )
+        })
 
     except Exception:
         db.session.rollback()
         app.logger.exception('TRANSLATION ERROR')
-        flash(
-            f'Которуу убактылуу токтоду. {translated_count} суроо сакталды. '
-            'Кайра басып көрүңүз.',
-            'warning'
-        )
-        return redirect(url_for('control_dashboard'))
-
-
+        return jsonify({
+            'status': 'error',
+            'message': (
+                'Которуу убактылуу токтоду. '
+                f'{translated_count} суроо ийгиликтүү сакталды. '
+                'Бир аз убакыттан кийин кайра басыңыз.'
+            )
+        }), 500
 # ---------------- ALERTS ----------------
 
 @app.route('/control/alert/review/<int:alert_id>', methods=['POST'])
@@ -579,6 +595,68 @@ def review_alert(alert_id):
     alert.reviewed = True
     db.session.commit()
     return jsonify({'status': 'ok'})
+
+
+
+
+# ---------------- RETAKE PERMISSIONS ----------------
+
+@app.route('/control/retakes')
+@login_required
+@role_required('admin', 'teacher')
+def retake_management():
+    query = TestAttempt.query.order_by(TestAttempt.started_at.desc())
+    if current_user.role == 'teacher':
+        query = query.join(Test, TestAttempt.test_id == Test.id).filter(
+            Test.teacher_id == current_user.id
+        )
+    attempts = query.all()
+    return render_template_string("""
+    <!doctype html><html lang="ky"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TESTPRO — Кайра тапшыруу уруксаты</title>
+    <style>
+    body{font-family:Arial,sans-serif;background:#f4f6fb;margin:0;padding:20px;color:#172033}
+    .wrap{max-width:1100px;margin:auto;background:white;padding:22px;border-radius:14px;box-shadow:0 5px 24px #0001}
+    h2{margin-top:0} .back{display:inline-block;margin-bottom:18px;color:#2457c5}
+    .tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:760px}
+    th,td{padding:11px;border-bottom:1px solid #e5e8ef;text-align:left;font-size:14px}
+    th{background:#f2f5fa}button{border:0;background:#176b45;color:white;padding:9px 13px;border-radius:8px;cursor:pointer}
+    .yes{color:#087443;font-weight:bold}.no{color:#a33}.muted{color:#667085}
+    </style></head><body><div class="wrap">
+    <a class="back" href="{{ url_for('control_dashboard') }}">← Башкаруу панелине кайтуу</a>
+    <h2>Окуучулардын тестти кайра тапшыруу уруксаты</h2>
+    <p class="muted">Тестти кайра тапшырууга уруксат берүү үчүн тиешелүү баскычты басыңыз.</p>
+    <div class="tablewrap"><table><thead><tr><th>Окуучу</th><th>Тест</th><th>Аракет</th><th>Тапшырган убакыт</th><th>Уруксат</th><th>Аракет</th></tr></thead><tbody>
+    {% for a in attempts %}{% if a.is_submitted %}<tr>
+    <td>{{ a.student.full_name if a.student else '—' }}</td>
+    <td>{{ a.test.title if a.test else '—' }}</td><td>#{{ a.id }}</td>
+    <td>{{ a.submitted_at.strftime('%d.%m.%Y %H:%M') if a.submitted_at else '—' }}</td>
+    <td>{% if a.retake_allowed %}<span class="yes">Уруксат берилген</span>{% else %}<span class="no">Уруксат жок</span>{% endif %}</td>
+    <td>{% if a.retake_allowed %}Күтүүдө{% else %}<form method="post" action="{{ url_for('allow_retake', attempt_id=a.id) }}" onsubmit="return confirm('Бул окуучуга кайра тапшырууга уруксат бересизби?')"><button type="submit">Уруксат берүү</button></form>{% endif %}</td>
+    </tr>{% endif %}{% else %}<tr><td colspan="6">Азырынча тапшырылган тест жок.</td></tr>{% endfor %}
+    </tbody></table></div></div></body></html>
+    """, attempts=attempts)
+
+
+@app.route('/control/attempt/<int:attempt_id>/allow-retake', methods=['POST'])
+@login_required
+@role_required('admin', 'teacher')
+def allow_retake(attempt_id):
+    attempt = db.get_or_404(TestAttempt, attempt_id)
+    if not can_manage_test(attempt.test):
+        flash('Бул тестке уруксат берүү укугуңуз жок.', 'danger')
+        return redirect(url_for('retake_management'))
+    if not attempt.is_submitted:
+        flash('Окуучу тестти али тапшыра элек.', 'warning')
+        return redirect(url_for('retake_management'))
+    attempt.retake_allowed = True
+    attempt.retake_allowed_by_id = current_user.id
+    attempt.retake_allowed_at = datetime.utcnow()
+    attempt.retake_consumed_at = None
+    db.session.commit()
+    flash('Окуучуга тестти кайра тапшырууга уруксат берилди.', 'success')
+    return redirect(url_for('retake_management'))
 
 
 # ---------------- STUDENT DASHBOARD ----------------
@@ -614,34 +692,40 @@ def take_test(test_id):
         flash('Бул тест учурда активдүү эмес.', 'warning')
         return redirect(url_for('student_dashboard'))
 
-    language = (request.args.get('lang') or 'ky').strip().lower()
+    language = request.args.get('lang', 'ky')
     if language not in ('ky', 'uz', 'ar'):
         language = 'ky'
 
+    # If an unfinished attempt exists, resume it without changing questions.
     attempt = TestAttempt.query.filter_by(
-        student_id=current_user.id,
-        test_id=test.id,
-        is_submitted=False
+        student_id=current_user.id, test_id=test.id, is_submitted=False
     ).order_by(TestAttempt.started_at.desc()).first()
 
     if attempt is None:
+        latest_submitted = TestAttempt.query.filter_by(
+            student_id=current_user.id, test_id=test.id, is_submitted=True
+        ).order_by(TestAttempt.submitted_at.desc(), TestAttempt.id.desc()).first()
+
+        if latest_submitted is not None:
+            if not latest_submitted.retake_allowed:
+                flash('Сиз бул тестти мурда тапшыргансыз. Кайра тапшыруу үчүн мугалимден уруксат алыңыз.', 'warning')
+                return redirect(url_for('student_dashboard'))
+            # Consume the one-time permission, retaining approver and timestamp for audit.
+            latest_submitted.retake_allowed = False
+            latest_submitted.retake_consumed_at = datetime.utcnow()
+            db.session.flush()
+
         available_questions = list(test.questions)
         requested_count = max(int(test.questions_per_student or 30), 1)
-
         if len(available_questions) < requested_count:
             flash(
-                f'Бул тестте {len(available_questions)} суроо бар. '
-                f'Ар бир окуучуга {requested_count} суроо керек. '
-                'Суроолорду көбөйтүңүз же тесттин санын азайтыңыз.',
+                f'Бул тестте {len(available_questions)} суроо бар. Ар бир окуучуга {requested_count} суроо керек. Суроолорду көбөйтүңүз же тесттин санын азайтыңыз.',
                 'warning'
             )
+            db.session.rollback()
             return redirect(url_for('student_dashboard'))
 
-        selected_questions = random.sample(
-            available_questions,
-            requested_count
-        )
-
+        selected_questions = random.sample(available_questions, requested_count)
         attempt = TestAttempt(
             student_id=current_user.id,
             test_id=test.id,
@@ -657,52 +741,35 @@ def take_test(test_id):
         return redirect(url_for('student_dashboard'))
 
     questions_by_id = {
-        q.id: q
-        for q in Question.query.filter(
-            Question.id.in_(selected_ids),
-            Question.test_id == test.id
+        q.id: q for q in Question.query.filter(
+            Question.id.in_(selected_ids), Question.test_id == test.id
         ).all()
     }
-
-    selected_questions = [
-        questions_by_id[qid]
-        for qid in selected_ids
-        if qid in questions_by_id
-    ]
-
+    selected_questions = [questions_by_id[qid] for qid in selected_ids if qid in questions_by_id]
     if len(selected_questions) != len(selected_ids):
-        flash(
-            'Тесттин айрым суроолору табылган жок. Мугалимге кайрылыңыз.',
-            'danger'
-        )
+        flash('Тесттин айрым суроолору табылган жок. Мугалимге кайрылыңыз.', 'danger')
         return redirect(url_for('student_dashboard'))
 
     localized_questions = []
     for q in selected_questions:
         translation = None
-        if language in ('uz', 'ar'):
+        if language != 'ky':
             translation = QuestionTranslation.query.filter_by(
-                question_id=q.id,
-                language=language
+                question_id=q.id, language=language
             ).first()
-
         localized_questions.append({
             'id': q.id,
-            'text': (translation.text if translation and translation.text else q.text),
-            'option_a': (translation.option_a if translation and translation.option_a else q.option_a),
-            'option_b': (translation.option_b if translation and translation.option_b else q.option_b),
-            'option_c': (translation.option_c if translation and translation.option_c else q.option_c),
-            'option_d': (translation.option_d if translation and translation.option_d else q.option_d)
+            'text': translation.text if translation and translation.text else q.text,
+            'option_a': translation.option_a if translation and translation.option_a else q.option_a,
+            'option_b': translation.option_b if translation and translation.option_b else q.option_b,
+            'option_c': translation.option_c if translation and translation.option_c else q.option_c,
+            'option_d': translation.option_d if translation and translation.option_d else q.option_d
         })
 
     return render_template(
-        'take_test.html',
-        test=test,
-        questions=localized_questions,
-        language=language,
-        text_direction='rtl' if language == 'ar' else 'ltr'
+        'take_test.html', test=test, questions=localized_questions,
+        language=language, text_direction='rtl' if language == 'ar' else 'ltr'
     )
-
 
 # ---------------- SUBMIT TEST ----------------
 
@@ -774,6 +841,7 @@ def submit_test(test_id):
     wrong_count = total - correct_count
     score_percent = round((correct_count / total) * 100, 1) if total else 0
 
+    # Mark attempt submitted and save its result in one transaction.
     attempt.is_submitted = True
     attempt.submitted_at = datetime.utcnow()
 
@@ -788,12 +856,16 @@ def submit_test(test_id):
     db.session.add(result)
     db.session.commit()
 
+    points = correct_count * 2
     return jsonify({
         'status': 'success',
         'correct': correct_count,
         'wrong': wrong_count,
         'total': total,
-        'percent': score_percent
+        'percent': score_percent,
+        'points': points,
+        'passed': points >= 40,
+        'pass_mark': 40
     })
 
 
@@ -813,6 +885,8 @@ def export_excel():
         'Туура эмес',
         'Жалпы суроо',
         'Процент (%)',
+        'Баллы (2 балл/туура жооп)',
+        'Жыйынтык',
         'Убактысы',
         'Эскертүүлөр саны'
     ])
@@ -831,6 +905,8 @@ def export_excel():
             result.wrong_count,
             result.total_questions,
             result.score_percent,
+            (result.correct_count or 0) * 2,
+            'Өттү' if (result.correct_count or 0) * 2 >= 40 else 'Өткөн жок',
             result.submitted_at.strftime('%Y-%m-%d %H:%M') if result.submitted_at else '',
             alert_count
         ])
@@ -852,37 +928,103 @@ def export_excel():
 @role_required('admin', 'teacher')
 def export_pdf():
     output = io.BytesIO()
-    pdf = canvas.Canvas(output, pagesize=letter)
-    pdf.setFont('Helvetica-Bold', 14)
-    pdf.drawString(50, 750, 'TESTPRO - Test Results Report')
-    pdf.setFont('Helvetica', 9)
+    font_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'DejaVuSans.ttf')
+    if not os.path.exists(font_path):
+        font_path = os.path.join(os.environ.get('WINDIR', 'C:/Windows'), 'Fonts', 'arial.ttf')
+    if not os.path.exists(font_path):
+        flash('PDF үчүн DejaVuSans.ttf шрифти табылган жок. Аны app.py менен бир папкага коюңуз.', 'danger')
+        return redirect(url_for('control_dashboard'))
 
-    y = 720
-    for result in TestResult.query.all():
-        alert_count = ProctoringAlert.query.filter_by(
-            student_id=result.student_id,
-            test_id=result.test_id
-        ).count()
+    try:
+        pdfmetrics.registerFont(TTFont('TESTPRO_KY', font_path))
+    except Exception:
+        # A font may already be registered in a long-running worker.
+        pass
 
-        line = (
-            f'Student ID:{result.student_id} | Test ID:{result.test_id} | '
-            f'Correct:{result.correct_count}/{result.total_questions} '
-            f'({result.score_percent}%) | Alerts:{alert_count}'
-        )
-        pdf.drawString(40, y, line[:115])
-        y -= 18
-        if y < 45:
-            pdf.showPage()
-            pdf.setFont('Helvetica', 9)
-            y = 750
-
-    pdf.save()
-    output.seek(0)
-    return send_file(
-        output,
-        download_name='TESTPRO_Otchet.pdf',
-        as_attachment=True
+    doc = SimpleDocTemplate(
+        output, pagesize=A4, rightMargin=15*mm, leftMargin=15*mm,
+        topMargin=14*mm, bottomMargin=16*mm
     )
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        'KyTitle', parent=styles['Title'], fontName='TESTPRO_KY',
+        fontSize=15, leading=19, alignment=TA_CENTER, spaceAfter=5
+    )
+    normal = ParagraphStyle(
+        'KyNormal', parent=styles['Normal'], fontName='TESTPRO_KY',
+        fontSize=8, leading=11
+    )
+    small = ParagraphStyle(
+        'KySmall', parent=normal, fontSize=7, leading=9
+    )
+
+    results = TestResult.query.order_by(TestResult.submitted_at.asc()).all()
+    story = [
+        Paragraph('Имом Аль-Бухарий мадрасаси', title_style),
+        Paragraph('Окуучулардын тест тапшыруу жыйынтыктары', title_style),
+        Spacer(1, 5*mm)
+    ]
+    data = [[
+        Paragraph('№', small), Paragraph('Окуучунун аты-жөнү', small),
+        Paragraph('Тесттин аталышы', small), Paragraph('Туура', small),
+        Paragraph('Жалпы', small), Paragraph('Баллы', small),
+        Paragraph('Жыйынтык', small), Paragraph('Күнү', small)
+    ]]
+    passed_count = 0
+    failed_count = 0
+    for i, r in enumerate(results, 1):
+        points = (r.correct_count or 0) * 2
+        passed = points >= 40
+        passed_count += int(passed)
+        failed_count += int(not passed)
+        data.append([
+            str(i),
+            Paragraph((r.student.full_name if r.student else '—'), small),
+            Paragraph((r.test.title if r.test else '—'), small),
+            str(r.correct_count or 0), str(r.total_questions or 0),
+            str(points), 'Өттү' if passed else 'Өткөн жок',
+            r.submitted_at.strftime('%d.%m.%Y') if r.submitted_at else '—'
+        ])
+
+    table = Table(data, repeatRows=1, colWidths=[8*mm, 37*mm, 40*mm, 12*mm, 12*mm, 13*mm, 20*mm, 22*mm])
+    table.setStyle(TableStyle([
+        ('FONTNAME', (0,0), (-1,-1), 'TESTPRO_KY'),
+        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#e8edf5')),
+        ('TEXTCOLOR', (0,0), (-1,0), colors.HexColor('#172033')),
+        ('GRID', (0,0), (-1,-1), 0.35, colors.HexColor('#aab3c2')),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('ALIGN', (0,0), (0,-1), 'CENTER'),
+        ('ALIGN', (3,1), (5,-1), 'CENTER'),
+        ('ALIGN', (6,1), (7,-1), 'CENTER'),
+        ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, colors.HexColor('#f8f9fc')]),
+        ('LEFTPADDING', (0,0), (-1,-1), 4),
+        ('RIGHTPADDING', (0,0), (-1,-1), 4),
+        ('TOPPADDING', (0,0), (-1,-1), 5),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 5),
+    ]))
+    story.extend([table, Spacer(1, 6*mm)])
+    story.append(Paragraph(
+        f'Жалпы окуучу тапшырган тесттер: {len(results)}. '
+        f'Өткөндөр: {passed_count}. Өтпөгөндөр: {failed_count}.', normal
+    ))
+    story.append(Spacer(1, 14*mm))
+    signatures = [
+        [Paragraph('Мудир: Султанов Жамалиддин __________________', normal),
+         Paragraph('Мугалим: Абдиллажанов Сирожиддин __________________', normal)],
+        [Paragraph('Мөөр орду', normal), Paragraph('Күнү: ____ / ____ / ______', normal)]
+    ]
+    sign_table = Table(signatures, colWidths=[88*mm, 88*mm], rowHeights=[14*mm, 20*mm])
+    sign_table.setStyle(TableStyle([
+        ('FONTNAME', (0,0), (-1,-1), 'TESTPRO_KY'),
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('BOX', (0,1), (0,1), 0.6, colors.grey),
+        ('LEFTPADDING', (0,0), (-1,-1), 4),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+    ]))
+    story.append(sign_table)
+    doc.build(story)
+    output.seek(0)
+    return send_file(output, download_name='TESTPRO_Jyyyntyk_A4.pdf', as_attachment=True, mimetype='application/pdf')
 
 
 # ---------------- CAMERA / WEBRTC ----------------
@@ -1007,6 +1149,7 @@ def handle_proctoring_alert(data):
     except (ValueError, TypeError):
         return
 
+    # Only accept alerts for an existing attempt belonging to this student.
     attempt = TestAttempt.query.filter_by(
         student_id=current_user.id,
         test_id=test_id
@@ -1057,3 +1200,4 @@ if __name__ == '__main__':
         port=port,
         debug=False
     )
+

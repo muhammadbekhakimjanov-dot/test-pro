@@ -1,9 +1,9 @@
-
 from datetime import datetime
 
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
+
 
 db = SQLAlchemy()
 
@@ -37,9 +37,7 @@ class Test(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     questions = db.relationship(
-        'Question',
-        backref='test',
-        lazy=True,
+        'Question', backref='test', lazy=True,
         cascade='all, delete-orphan'
     )
 
@@ -57,9 +55,7 @@ class Question(db.Model):
     correct_option = db.Column(db.String(1), nullable=False)
 
     translations = db.relationship(
-        'QuestionTranslation',
-        backref='question',
-        lazy=True,
+        'QuestionTranslation', backref='question', lazy=True,
         cascade='all, delete-orphan'
     )
 
@@ -68,11 +64,7 @@ class QuestionTranslation(db.Model):
     __tablename__ = 'question_translations'
 
     id = db.Column(db.Integer, primary_key=True)
-    question_id = db.Column(
-        db.Integer,
-        db.ForeignKey('questions.id'),
-        nullable=False
-    )
+    question_id = db.Column(db.Integer, db.ForeignKey('questions.id'), nullable=False)
     language = db.Column(db.String(10), nullable=False)
     text = db.Column(db.Text, default='')
     option_a = db.Column(db.Text, default='')
@@ -81,11 +73,7 @@ class QuestionTranslation(db.Model):
     option_d = db.Column(db.Text, default='')
 
     __table_args__ = (
-        db.UniqueConstraint(
-            'question_id',
-            'language',
-            name='unique_question_language'
-        ),
+        db.UniqueConstraint('question_id', 'language', name='unique_question_language'),
     )
 
 
@@ -100,8 +88,15 @@ class TestAttempt(db.Model):
     submitted_at = db.Column(db.DateTime, nullable=True)
     is_submitted = db.Column(db.Boolean, default=False)
 
-    student = db.relationship('User', backref='test_attempts')
+    # Retake permission audit fields. Existing records default to no permission.
+    retake_allowed = db.Column(db.Boolean, nullable=False, default=False)
+    retake_allowed_by_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    retake_allowed_at = db.Column(db.DateTime, nullable=True)
+    retake_consumed_at = db.Column(db.DateTime, nullable=True)
+
+    student = db.relationship('User', foreign_keys=[student_id], backref='test_attempts')
     test = db.relationship('Test', backref='test_attempts')
+    retake_approver = db.relationship('User', foreign_keys=[retake_allowed_by_id])
 
 
 class TestResult(db.Model):
@@ -118,6 +113,14 @@ class TestResult(db.Model):
 
     student = db.relationship('User', backref='test_results')
     test = db.relationship('Test', backref='test_results')
+
+    @property
+    def points(self):
+        return int(self.correct_count or 0) * 2
+
+    @property
+    def passed(self):
+        return self.points >= 40
 
 
 class ProctoringAlert(db.Model):

@@ -26,7 +26,7 @@ from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+from reportlab.platypus import KeepTogether, SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
 from deep_translator import GoogleTranslator
 
 from models import (
@@ -51,6 +51,93 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True}
 
 POINTS_PER_QUESTION = 2   # ҳар бир тўғри жавоб = 2 балл
 PASS_POINTS = 40          # 40 баллдан паст — ўтмайди
+
+_AR = {  # letter: (isolated, final, initial, medial)
+    'ء': (0xFE80,), 'آ': (0xFE81, 0xFE82), 'أ': (0xFE83, 0xFE84), 'ؤ': (0xFE85, 0xFE86),
+    'إ': (0xFE87, 0xFE88), 'ئ': (0xFE89, 0xFE8A, 0xFE8B, 0xFE8C), 'ا': (0xFE8D, 0xFE8E),
+    'ب': (0xFE8F, 0xFE90, 0xFE91, 0xFE92), 'ة': (0xFE93, 0xFE94),
+    'ت': (0xFE95, 0xFE96, 0xFE97, 0xFE98), 'ث': (0xFE99, 0xFE9A, 0xFE9B, 0xFE9C),
+    'ج': (0xFE9D, 0xFE9E, 0xFE9F, 0xFEA0), 'ح': (0xFEA1, 0xFEA2, 0xFEA3, 0xFEA4),
+    'خ': (0xFEA5, 0xFEA6, 0xFEA7, 0xFEA8), 'د': (0xFEA9, 0xFEAA), 'ذ': (0xFEAB, 0xFEAC),
+    'ر': (0xFEAD, 0xFEAE), 'ز': (0xFEAF, 0xFEB0),
+    'س': (0xFEB1, 0xFEB2, 0xFEB3, 0xFEB4), 'ش': (0xFEB5, 0xFEB6, 0xFEB7, 0xFEB8),
+    'ص': (0xFEB9, 0xFEBA, 0xFEBB, 0xFEBC), 'ض': (0xFEBD, 0xFEBE, 0xFEBF, 0xFEC0),
+    'ط': (0xFEC1, 0xFEC2, 0xFEC3, 0xFEC4), 'ظ': (0xFEC5, 0xFEC6, 0xFEC7, 0xFEC8),
+    'ع': (0xFEC9, 0xFECA, 0xFECB, 0xFECC), 'غ': (0xFECD, 0xFECE, 0xFECF, 0xFED0),
+    'ف': (0xFED1, 0xFED2, 0xFED3, 0xFED4), 'ق': (0xFED5, 0xFED6, 0xFED7, 0xFED8),
+    'ك': (0xFED9, 0xFEDA, 0xFEDB, 0xFEDC), 'ل': (0xFEDD, 0xFEDE, 0xFEDF, 0xFEE0),
+    'م': (0xFEE1, 0xFEE2, 0xFEE3, 0xFEE4), 'ن': (0xFEE5, 0xFEE6, 0xFEE7, 0xFEE8),
+    'ه': (0xFEE9, 0xFEEA, 0xFEEB, 0xFEEC), 'و': (0xFEED, 0xFEEE), 'ى': (0xFEEF, 0xFEF0),
+    'ي': (0xFEF1, 0xFEF2, 0xFEF3, 0xFEF4),
+}
+_LAM_ALEF = {'ا': (0xFEFB, 0xFEFC), 'أ': (0xFEF7, 0xFEF8),
+             'إ': (0xFEF9, 0xFEFA), 'آ': (0xFEF5, 0xFEF6)}
+
+
+def _is_ar(ch):
+    return '\u0600' <= ch <= '\u06ff'
+
+
+def _shape_arabic_run(run):
+    """Join Arabic letters and return them in visual (right-to-left) order."""
+    run = ''.join(c for c in run if not ('\u064b' <= c <= '\u0652'))
+    out = []
+    i = 0
+    prev_joins = False
+    while i < len(run):
+        ch = run[i]
+        forms = _AR.get(ch)
+        if forms is None:
+            out.append(ch)
+            prev_joins = False
+            i += 1
+            continue
+        if ch == 'ل' and i + 1 < len(run) and run[i + 1] in _LAM_ALEF:
+            iso, fin = _LAM_ALEF[run[i + 1]]
+            out.append(chr(fin if prev_joins else iso))
+            prev_joins = False
+            i += 2
+            continue
+        dual = len(forms) == 4
+        nxt = run[i + 1] if i + 1 < len(run) else ''
+        next_joins = nxt in _AR and len(_AR[nxt]) > 1
+        if dual and prev_joins and next_joins:
+            code = forms[3]
+        elif dual and next_joins:
+            code = forms[2]
+        elif prev_joins and len(forms) > 1:
+            code = forms[1]
+        else:
+            code = forms[0]
+        out.append(chr(code))
+        prev_joins = dual
+        i += 1
+    return ''.join(out[::-1])
+
+
+def pdf_text(value):
+    """Text for the PDF: escape markup, join Arabic letters and write them right-to-left."""
+    from xml.sax.saxutils import escape
+    value = '' if value is None else str(value)
+    if not any(_is_ar(c) for c in value):
+        return escape(value)
+    runs, cur, cur_ar = [], '', None
+    for c in value:
+        is_ar = _is_ar(c) or (c == ' ' and bool(cur_ar))
+        if cur_ar is None:
+            cur, cur_ar = c, is_ar
+        elif is_ar == cur_ar:
+            cur += c
+        else:
+            runs.append((cur, cur_ar))
+            cur, cur_ar = c, is_ar
+    runs.append((cur, cur_ar))
+    has_other = any(c.isalpha() and not _is_ar(c) for c in value)
+    shaped = [_shape_arabic_run(r) if ar else r for r, ar in runs]
+    if not has_other:                 # only Arabic -> whole line right-to-left
+        shaped = shaped[::-1]
+    return escape(''.join(shaped))
+
 
 db.init_app(app)
 
@@ -1139,7 +1226,7 @@ def export_pdf():
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
         'KyTitle', parent=styles['Title'], fontName='TESTPRO_KY',
-        fontSize=13, leading=17, alignment=TA_CENTER, spaceAfter=4
+        fontSize=13, leading=19, alignment=TA_CENTER, spaceAfter=4
     )
     normal = ParagraphStyle(
         'KyNormal', parent=styles['Normal'], fontName='TESTPRO_KY',
@@ -1159,19 +1246,16 @@ def export_pdf():
     results = results_q.order_by(TestResult.submitted_at.asc()).all()
     story = [
         Paragraph(
-            'Имом Аль-Бухарий мадрасаси ўқувчиларининг мантиқ фанидан '
-            'топширган тестлари натижаси', title_style
+            'Имам Аль-Бухарий медресеси окуучуларынын логика сабагынан '
+            'тапшырган тесттеринин жыйынтыгы', title_style
         ),
-        Paragraph(
-            'Ҳисобот санаси: ' + datetime.now().strftime('%d.%m.%Y'), center_small
-        ),
-        Spacer(1, 5*mm)
+        Spacer(1, 6*mm)
     ]
     data = [[
-        Paragraph('№', small), Paragraph('Ўқувчининг ф.и.ш.', small),
-        Paragraph('Тест', small), Paragraph('Тўғри', small),
-        Paragraph('Жами', small), Paragraph('Балл', small),
-        Paragraph('Натижа', small), Paragraph('Сана', small)
+        Paragraph('№', small), Paragraph('Окуучунун аты-жөнү', small),
+        Paragraph('Тест', small), Paragraph('Туура', small),
+        Paragraph('Жалпы', small), Paragraph('Балл', small),
+        Paragraph('Жыйынтык', small), Paragraph('Датасы', small)
     ]]
     passed_count = 0
     failed_count = 0
@@ -1182,18 +1266,18 @@ def export_pdf():
         failed_count += int(not passed)
         data.append([
             str(i),
-            Paragraph((r.student.full_name if r.student else '—'), small),
-            Paragraph((r.test.title if r.test else '—'), small),
+            Paragraph(pdf_text(r.student.full_name if r.student else '—'), small),
+            Paragraph(pdf_text(r.test.title if r.test else '—'), small),
             str(r.correct_count or 0), str(r.total_questions or 0),
             str(points),
             Paragraph(
-                '<font color="#15803d">Ўтди</font>' if passed
-                else '<font color="#b91c1c">Ўтмади</font>', small
+                '<font color="#15803d">Өттү</font>' if passed
+                else '<font color="#b91c1c">Өткөн жок</font>', small
             ),
             r.submitted_at.strftime('%d.%m.%Y') if r.submitted_at else '—'
         ])
 
-    table = Table(data, repeatRows=1, colWidths=[8*mm, 45*mm, 38*mm, 13*mm, 13*mm, 13*mm, 20*mm, 22*mm])
+    table = Table(data, repeatRows=1, colWidths=[8*mm, 42*mm, 36*mm, 14*mm, 16*mm, 13*mm, 23*mm, 22*mm])
     table.setStyle(TableStyle([
         ('FONTNAME', (0,0), (-1,-1), 'TESTPRO_KY'),
         ('FONTSIZE', (0,0), (-1,-1), 8),
@@ -1212,27 +1296,33 @@ def export_pdf():
     ]))
     story.extend([table, Spacer(1, 6*mm)])
     story.append(Paragraph(
-        f'Жами тест топширганлар: {len(results)}. '
-        f'Ўтганлар: {passed_count}. Ўтмаганлар: {failed_count}. '
-        f'(Ҳар бир тўғри жавоб — {POINTS_PER_QUESTION} балл, '
-        f'ўтиш чегараси — {PASS_POINTS} балл.)', normal
+        f'Тест тапшыргандар: {len(results)}. '
+        f'Өткөндөр: {passed_count}. Өтпөгөндөр: {failed_count}. '
+        f'(Ар бир туура жооп — {POINTS_PER_QUESTION} балл, '
+        f'өтүү чеги — {PASS_POINTS} балл.)', normal
     ))
-    story.append(Spacer(1, 16*mm))
+
+    sign_style = ParagraphStyle(
+        'KySign', parent=normal, fontSize=10, leading=14
+    )
     signatures = [
-        [Paragraph('Мудир: Султанов Жамалиддин', normal),
-         Paragraph('Мугалим: Абдиллажанов Сирожиддин', normal)],
-        [Paragraph('Қўл қўйиш жойи: ______________________', normal),
-         Paragraph('Қўл қўйиш жойи: ______________________', normal)],
-        [Paragraph('Сана: ____ / ____ / ________', normal),
-         Paragraph('Сана: ____ / ____ / ________', normal)],
+        [Paragraph('Мудир: <b>Султанов Жамалиддин</b>', sign_style)],
+        [Paragraph('Кол тамгасы: ______________________', sign_style)],
+        [Paragraph('Мугалим: <b>Абдиллажанов Сирожиддин</b>', sign_style)],
+        [Paragraph('Кол тамгасы: ______________________', sign_style)],
+        [Paragraph('Датасы: ____ / ____ / ________', sign_style)],
     ]
-    sign_table = Table(signatures, colWidths=[88*mm, 88*mm], rowHeights=[9*mm, 16*mm, 9*mm])
+    sign_table = Table(
+        signatures, colWidths=[130*mm],
+        rowHeights=[9*mm, 14*mm, 20*mm, 14*mm, 10*mm], hAlign='LEFT'
+    )
     sign_table.setStyle(TableStyle([
         ('FONTNAME', (0,0), (-1,-1), 'TESTPRO_KY'),
         ('VALIGN', (0,0), (-1,-1), 'BOTTOM'),
         ('LEFTPADDING', (0,0), (-1,-1), 4),
     ]))
-    story.append(sign_table)
+    story.append(Spacer(1, 25*mm))
+    story.append(KeepTogether(sign_table))
     doc.build(story)
     output.seek(0)
     return send_file(output, download_name='TESTPRO_Natija_A4.pdf', as_attachment=True, mimetype='application/pdf')
